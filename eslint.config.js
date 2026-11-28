@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'backend/dist']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -39,7 +39,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['server/**/*.js', '*.config.js', '*.config.cjs', 'vite.config.js', 'playwright.config.ts', 'jest.setup.cjs'],
+    files: ['server/**/*.js', 'backend/**/*.ts', '*.config.js', '*.config.cjs', 'vite.config.js', 'playwright.config.ts', 'jest.setup.cjs'],
     languageOptions: {
       globals: globals.node,
     },

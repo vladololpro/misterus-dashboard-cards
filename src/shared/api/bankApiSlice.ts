@@ -3,7 +3,7 @@ import { BaseQueryFn } from '@reduxjs/toolkit/query'
 import { isAxiosError } from 'axios'
 import { apiClient } from './client'
 import { Card, Operation, TransferPayload, TransferResult } from '../types'
-import { isCardArray, isOperationArray } from './guards'
+import { isCard, isCardArray, isOperation, isOperationArray } from './guards'
 
 interface AxiosQueryArgs {
   url: string
@@ -63,6 +63,17 @@ export const bankApiSlice = createApi({
           : [{ type: 'Card' as const, id: 'LIST' }],
     }),
 
+    getCardById: builder.query<Card, number>({
+      query: (cardId) => ({ url: `/api/cards/${cardId}`, method: 'GET' }),
+      transformResponse: (response: unknown) => {
+        if (!isCard(response)) {
+          throw new Error('Invalid response format for card')
+        }
+        return response
+      },
+      providesTags: (_result, _error, cardId) => [{ type: 'Card' as const, id: cardId }],
+    }),
+
     getOperations: builder.query<Operation[], void>({
       query: () => ({ url: '/api/operations', method: 'GET' }),
       transformResponse: (response: unknown) => {
@@ -75,6 +86,19 @@ export const bankApiSlice = createApi({
         result
           ? [...result.map(({ id }) => ({ type: 'Operation' as const, id })), { type: 'Operation' as const, id: 'LIST' }]
           : [{ type: 'Operation' as const, id: 'LIST' }],
+    }),
+
+    getOperationById: builder.query<Operation, number>({
+      query: (operationId) => ({ url: `/api/operations/${operationId}`, method: 'GET' }),
+      transformResponse: (response: unknown) => {
+        if (!isOperation(response)) {
+          throw new Error('Invalid response format for operation')
+        }
+        return response
+      },
+      providesTags: (_result, _error, operationId) => [
+        { type: 'Operation' as const, id: operationId },
+      ],
     }),
 
     toggleCardBlock: builder.mutation<Card, number>({
@@ -101,7 +125,9 @@ export const bankApiSlice = createApi({
 
 export const {
   useGetCardsQuery,
+  useGetCardByIdQuery,
   useGetOperationsQuery,
+  useGetOperationByIdQuery,
   useToggleCardBlockMutation,
   useCreateTransferMutation,
 } = bankApiSlice

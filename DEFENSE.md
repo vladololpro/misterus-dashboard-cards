@@ -1,917 +1,17 @@
-# DEFENSE — подготовка к защите ЛР №7 и №8
+# DEFENSE — подготовка к защите ЛР №8 и №9
 
 Документ построен по критериям из PDF-файлов в корне проекта. В каждой части сначала идут уровни оценок сверху вниз — «Удовлетворительно», «Хорошо», «Отлично». По каждому критерию показано, что сделано, где это открыть в коде и как объяснить преподавателю. Разбор работы тестов из ЛР №8 сохранён отдельно.
 
 ## Оглавление
 
-- [Часть 1. ЛР №7 — типизация проекта на TypeScript](#часть-1-лр-7-типизация-проекта-на-typescript)
-- [Часть 2. ЛР №8 — Unit и e2e-тестирование](#часть-2-лр-8-unit-и-e2e-тестирование)
+- [Часть 1. ЛР №8 — Unit и e2e-тестирование](#часть-1-лр-8-unit-и-e2e-тестирование)
+- [Часть 2. ЛР №9 — NestJS и база данных](#часть-2-лр-9-nestjs-и-база-данных)
 
 ---
 
-## Часть 1. ЛР №7 — типизация проекта на TypeScript
+## Часть 1. ЛР №8 — Unit и e2e-тестирование
 
-Продолжение предыдущей лабораторной: тот же стек и данные, но код переведён на TypeScript. Ниже критерии идут в том же порядке, что и в PDF.
-
-### 1. Подготовка по критериям
-
-#### Удовлетворительно
-
-##### 1. Проект переведён на TypeScript
-
-**Что сделано**
-
-- Все компоненты и страницы имеют расширения `.tsx`.
-- В проекте есть `tsconfig.json`.
-- В `package.json` есть скрипт `typecheck`.
-- В `tsconfig.json` включён `jsx: react-jsx`.
-- В проекте нет JavaScript-компонентов.
-
-**Теория**
-
-**База.** TypeScript — это JavaScript со статической типизацией. Типы проверяются до запуска программы: компилятор находит несовпадение аргументов, отсутствующие поля и неверные возвращаемые значения. Расширение `.tsx` означает, что файл содержит JSX. `tsc --noEmit` только проверяет типы, а Vite собирает код, но сам типы не проверяет.
-
-**В проекте.** Например, в `CardItemProps` записано `onToggleBlock: (id: number) => Promise<void>`; если передать туда функцию, которая принимает `Card`, ошибка появится сразу в редакторе и в `npm run typecheck`. `tsc --noEmit` только проверяет типы и не меняет файлы, а `npm run build` вызывает `tsc` перед Vite, поэтому сборка не соберёт проект с ошибочной типизацией. Важно, что проверяются и `.tsx`-файлы с JSX, и тесты через `tsconfig.e2e.json`: Vite сам по себе типы не проверяет.
-
-**Что показать**
-
-1. Открыть `tsconfig.json`.
-2. Показать файлы `src/App.tsx`, `src/main.tsx`, `src/pages/DashboardPage.tsx`.
-3. Открыть `package.json` и показать скрипт:
-
-```json
-"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json"
-```
-
-4. Запустить:
-
-```bash
-npm run typecheck
-```
-
-5. Показать, что команда завершилась без ошибок.
-
-##### 2. Описаны типы основной сущности и использованы в состоянии и props
-
-**Что сделано**
-
-- `Card` и `Operation` описаны в `src/shared/types/index.ts`.
-- `Card` используется в `CardList`, `CardItem`, `CardDetails`, `BalanceWidget`, `QuickTransfer`.
-- `Operation` используется в `OperationsList`, `TransactionDetails`, `OperationsPage`.
-- `Card` используется в состоянии `selectedCard` и в пропсах компонентов.
-
-**Теория**
-
-**База.** Доменная модель — это описание объектов предметной области в виде типов. Такой тип служит единым контрактом: если он используется в API, состоянии и props, при изменении поля компилятор покажет все затронутые места. Это защищает от расхождений вроде `cardId` в одном слое и `id` в другом.
-
-**В проекте.** В `DashboardPage` состояние `selectedCard` имеет тип `Card | null`, `CardList` получает `cards: Card[]`, а `OperationsList` получает `operations: Operation[]`. Если в типе `Card` переименовать поле `isBlocked`, компилятор покажет все места, которые нужно поправить: guard, модалку деталей, карточку и форму перевода. Так тип работает как единый словарь проекта: данные из API, состояние и props не расходятся в названиях полей.
-
-**Что показать**
-
-1. Открыть `src/shared/types/index.ts` и показать `Card`, `Operation`.
-2. Открыть `src/components/CardList.tsx` и показать `cards: Card[]`.
-3. Открыть `src/components/OperationsList.tsx` и показать `operations: Operation[]`.
-4. Открыть `src/pages/DashboardPage.tsx` и показать `useState<Card | null>(null)`.
-
-##### 3. Типизированы props и callbacks
-
-**Что сделано**
-
-- `CardItemProps` описывает все входные данные карточки.
-- `CardListProps` описывает список карт и обработчики.
-- `QuickTransferProps` описывает карты и активную карту.
-- Callback-и типизированы функциями.
-
-**Теория**
-
-**База.** Props — это контракт компонента: какие данные он получает извне. Callback — это function prop, через который дочерний компонент сообщает родителю о событии. TypeScript проверяет и аргументы callback, и возвращаемое значение, поэтому неправильная сигнатура находится до запуска страницы.
-
-**В проекте.** В `CardList` есть `onSelectCard: (id: number) => void`, `onToggleBlock: (id: number) => Promise<void>` и `onShowDetails: (card: Card) => void`; по этим сигнатурам видно, что выбор карты передаёт только ID, а открытие деталей — весь объект. `Promise<void>` у блокировки появился потому, что обработчик делает `await toggleCardBlock(cardId).unwrap()`: интерфейс должен дождаться ответа сервера. Без типов можно было бы случайно передать `setSelectedCard` туда, где ждут `number`, и ошибка проявилась бы только во время работы страницы.
-
-**Что показать**
-
-Открыть `src/components/CardItem.tsx`:
-
-```ts
-interface CardItemProps {
-  card: Card
-  isActive: boolean
-  onSelect: (id: number) => void
-  onToggleBlock: (id: number) => Promise<void>
-  onShowDetails: (card: Card) => void
-}
-```
-
-Объяснить:
-
-- `onSelect` принимает `number` и ничего не возвращает;
-- `onToggleBlock` возвращает `Promise<void>`, потому что внутри запрос;
-- `onShowDetails` принимает объект карты.
-
-##### 4. `useState` типизирован там, где вывод неочевиден
-
-**Что сделано**
-
-- `DashboardPage`: `useState<string | null>(null)` для ошибки.
-- `DashboardPage`: `useState<Card | null>(null)` для выбранной карты.
-- `OperationsPage`: `useState<Operation | null>(null)` для выбранной операции.
-- `QuickTransfer`: `useState<TransferState>({ status: 'idle' })`.
-- `CardItem`: `useState<boolean>(false)` для состояния блокировки.
-- `useLocalStorage`: `useState<T>` внутри generic-хука.
-
-**Теория**
-
-**База.** `useState` выводит тип состояния из начального значения. Но `useState(null)` дал бы тип только `null`, поэтому позже нельзя было бы положить туда объект. Generic `useState<T>` явно задаёт все допустимые состояния и заставляет код сначала проверить значение, а затем читать его поля.
-
-**В проекте.** Поэтому в `DashboardPage` явно написано `useState<Card | null>(null)`, а для ошибки — `useState<string | null>(null)`. Это же правило используется в `QuickTransfer`: `targetCardId` хранится как `number | null`, потому что получатель ещё не выбран. Из-за generic компилятор заставляет сначала проверить значение: модалка `CardDetails` открывается только внутри `selectedCard && ...`, а `activeCard` в форме проверяется до чтения `activeCard.currency`.
-
-**Что показать**
-
-Открыть `src/pages/DashboardPage.tsx`:
-
-```ts
-const [blockError, setBlockError] = useState<string | null>(null)
-const [selectedCard, setSelectedCard] = useState<Card | null>(null)
-```
-
-Открыть `src/components/QuickTransfer.tsx`:
-
-```ts
-const [transferState, setTransferState] = useState<TransferState>({
-  status: 'idle',
-})
-```
-
-##### 5. Число из поля формы: строка, `ChangeEvent<HTMLInputElement>`, проверка
-
-**Что сделано**
-
-- Сумма перевода хранится как `string`.
-- Используется `ChangeEvent<HTMLInputElement>`.
-- Значение приводится к числу через `Number(...)`.
-- Проверяется пустая строка.
-- Проверяется `Number.isFinite`.
-- Проверяется `amount > 0`.
-- Проверяется достаточность средств.
-- Сумма округляется до копеек.
-
-**Теория**
-
-**База.** Значение поля формы в браузере всегда строка — даже у `type="number"`. `ChangeEvent<HTMLInputElement>` описывает событие ввода и даёт доступ к `e.target.value`. Число нужно получить отдельно: преобразовать строку, отсечь `NaN`/`Infinity`, проверить диапазон и только потом использовать.
-
-**В проекте.** В `QuickTransfer` инпут суммы имеет `type="text"`, и `handleAmountChange` получает `ChangeEvent<HTMLInputElement>`. Пользователь может ввести `1500,50`, `abc`, пустую строку или `-10`, поэтому код сначала делает `amount.replace(',', '.')`, затем `Number(...)`, потом проверяет `Number.isFinite` и `> 0`. После этого сумма округляется до копеек. Та же проблема есть у `<select>`: `e.target.value` тоже строка, поэтому для ID карты вызывается `Number(value)`. Такой пример показывает, почему нельзя доверять «цифровому» виду поля без явного преобразования.
-
-**Что показать**
-
-Открыть `src/components/QuickTransfer.tsx`:
-
-```ts
-const [amount, setAmount] = useLocalStorage<string>('last_transfer_amount', '')
-
-const handleAmountChange = (e: ChangeEvent<HTMLInputElement>) => {
-  setAmount(e.target.value)
-  resetStatus()
-}
-
-const normalizedAmount = amount.replace(',', '.').trim()
-const numericAmount = Number(normalizedAmount)
-
-if (!normalizedAmount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-  setTransferState({
-    status: 'error',
-    message: 'Введите корректную сумму больше нуля',
-  })
-  return
-}
-```
-
-Также показать input:
-
-```tsx
-<input
-  type="text"
-  inputMode="decimal"
-  value={amount}
-  onChange={handleAmountChange}
-/>
-```
-
-##### 6. `npm run typecheck` проходит без ошибок, `any` и `@ts-ignore` отсутствуют
-
-**Что сделано**
-
-- В коде нет `any`.
-- В коде нет `@ts-ignore`.
-- В коде нет `@ts-expect-error`.
-- `npm run typecheck` проходит.
-- `npm run lint` проходит.
-
-**Теория**
-
-**База.** `any` полностью отключает проверку типа для значения. `@ts-ignore` подавляет ошибку компилятора, но не исправляет причину. Поэтому зелёный `typecheck` имеет смысл только тогда, когда ошибки реально исправлены типами, guard-функциями и проверками, а не спрятаны.
-
-**В проекте.** Если бы `apiClient.request` возвращал `any`, то `transformResponse` в `bankApiSlice` перестал бы сигнализировать о неверном формате, а ошибка проявилась бы уже при обращении к `card.number`. `@ts-ignore` ещё хуже: он убирает сообщение компилятора, но оставляет саму причину в коде. В проекте вместо этого ответ API сначала объявляется `unknown`, затем проходит `isCardArray` / `isOperationArray`, а ошибка — `getApiErrorMessage`. Скрипт `npm run typecheck` проверяет и приложение, и e2e-файлы, поэтому его зелёный результат означает, что типы согласованы во всех слоях.
-
-**Что показать**
-
-Запустить:
-
-```bash
-npm run typecheck
-npm run lint
-```
-
-При необходимости показать поиск по проекту:
-
-```bash
-grep -R "any\|@ts-ignore\|@ts-expect-error" src server
-```
-
-В текущей версии совпадений нет.
-
-#### Хорошо
-
-Выполняются все условия «Удовлетворительно» плюс:
-
-##### 1. Утилиты типов `Pick`, `Omit` и `Record` на своём домене
-
-**Что сделано**
-
-- `Pick` — `CardBalanceInfo` для виджета баланса.
-- `Omit` — `NewOperation` для создания операции без ID.
-- `Record` — `statsByCategory` и `statsByCurrency` в статистике.
-
-**Теория**
-
-**База.** `Pick<T, K>` создаёт новый тип только с указанными полями `K` из типа `T`. `Omit<T, K>` делает наоборот: исключает указанные поля. `Record<K, V>` описывает словарь, где каждый ключ `K` соответствует значению типа `V`. Все три утилиты выводят типы из существующих моделей, вместо того чтобы копировать интерфейсы вручную.
-
-**В проекте.** В `types/index.ts` есть `NewOperation = Omit<Operation, 'id'>`: форму перевода создаёт объект без ID, потому что ID операции присваивает mock-сервер. Там же `CardWithStats = Card & { opsCount: number; total: number }` добавляет к карте расчётные поля для аналитики. В `operationsStats.ts` используется `Record<string, CategoryStat>` — словарь, где ключом становится категория операции. Если базовый `Operation` изменится, все такие производные типы автоматически останутся согласованными.
-
-**Что показать**
-
-`src/shared/types/index.ts`:
-
-```ts
-export type CardBalanceInfo = Pick<Card, 'balance' | 'currency' | 'isBlocked'>
-export type NewOperation = Omit<Operation, 'id'>
-```
-
-`src/components/BalanceWidget.tsx`:
-
-```ts
-interface BalanceWidgetProps {
-  card: CardBalanceInfo | undefined
-}
-```
-
-`src/components/QuickTransfer.tsx`:
-
-```ts
-const outgoingOperation: NewOperation = {
-  cardId: activeCard.id,
-  title: `Перевод на карту ${formatCardNumber(targetCard.number)}`,
-  amount: -transferAmount,
-  date: new Date().toISOString().slice(0, 10),
-}
-```
-
-`src/shared/lib/operationsStats.ts`:
-
-```ts
-const statsByCategory: Record<string, CategoryStat> = {}
-const statsByCurrency: Record<string, CurrencyStat> = {}
-```
-
-##### 2. Состояние загрузки описано union и разбирается по значению
-
-**Что сделано**
-
-- `LoadingState` описан как discriminated union.
-- `DashboardPage` формирует состояние по `isLoading`, `isError`, `hasData`.
-- Компоненты проверяют `status` перед использованием `message`.
-- `TransferState` использует тот же подход.
-
-**Теория**
-
-**База.** Discriminated union — это объединение объектных вариантов с общим полем-меткой, например `status`. Компилятор сужает тип по значению метки: в ветке `error` доступны только поля ошибки. Так невозможно получить бессмысленное сочетание флагов вроде `isLoading: true` и `isError: true`.
-
-**В проекте.** В `types/index.ts` тип `LoadingState` имеет варианты `idle`, `loading`, `success` и `error`, причём `message` есть только в `error`. `DashboardPage` собирает это состояние из `isLoading`, `isError` и `hasData`, а затем разбирает его через `loadingState.status`. Благодаря этому в ветке `error` доступен `loadingState.message`, а в ветке `success` обратиться к несуществующему сообщению нельзя. Набор из трёх независимых boolean-флагов позволил бы получить противоречивое сочетание `isLoading: true` и `isError: true`; union такое состояние просто не описывает.
-
-**Что показать**
-
-`src/shared/types/index.ts`:
-
-```ts
-export type LoadingState =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'success' }
-  | { status: 'error'; message: string }
-```
-
-`src/pages/DashboardPage.tsx`:
-
-```ts
-const loadingState: LoadingState = isLoading
-  ? { status: 'loading' }
-  : isError
-    ? { status: 'error', message: 'Не удалось загрузить данные...' }
-    : hasData
-      ? { status: 'success' }
-      : { status: 'idle' }
-```
-
-Показать разбор:
-
-```ts
-if (loadingState.status === 'loading' && !hasData) {
-  // ...
-}
-
-if (loadingState.status === 'error') {
-  // loadingState.message доступен только здесь
-}
-```
-
-##### 3. Осознанный выбор `type` и `interface`, расширение через `extends` и `&`
-
-**Что сделано**
-
-- `interface` используется для объектов: `Card`, `Operation`, `TransferPayload`, `TransferResult`, props компонентов.
-- `type` используется для union, utility types и пересечений.
-- `ButtonProps extends ComponentProps<'button'>`.
-- `CardWithStats = Card & { opsCount, total }`.
-
-**Теория**
-
-**База.** `interface` описывает форму объекта и поддерживает расширение через `extends`. `type` задаёт имя любому типу: объекту, union, intersection или утилитарному преобразованию. Оператор `&` объединяет поля типов в один тип. Выбор зависит от намерения: фиксированная объектная модель или комбинация/вариант.
-
-**В проекте.** В проекте `interface` используется для объектных моделей `Card`, `Operation`, `TransferPayload` и `TransferResult`: у них фиксированный набор полей. А `FilterValue`, `LoadingState` и `TransferState` объявлены через `type`, потому что это варианты значений, а не один объект. `ButtonProps extends ComponentProps<'button'>` расширяет нативные props кнопки, а `CardWithStats = Card & { opsCount: number; total: number }` добавляет к карте поля статистики. Разница не в самом синтаксисе, а в намерении: интерфейс задаёт структуру объекта, `type` удобен для объединений и преобразований, `extends` и `&` показывают, откуда эта структура выросла.
-
-**Что показать**
-
-`src/shared/ui/Button.tsx`:
-
-```ts
-interface ButtonProps extends ComponentProps<'button'> {
-  children: ReactNode
-}
-```
-
-`src/shared/types/index.ts`:
-
-```ts
-export type CardWithStats = Card & {
-  opsCount: number
-  total: number
-}
-```
-
-Объяснить:
-
-- `extends` расширяет интерфейс;
-- `&` создаёт пересечение типов;
-- `type` удобен для union и utility types;
-- `interface` удобен для объектных моделей и расширения.
-
-##### 4. Включён `strict`, есть проверка на `null` перед чтением полей
-
-**Что сделано**
-
-- В `tsconfig.json` включён `strict`.
-- `getCardById` возвращает `Card | undefined`.
-- `BalanceWidget` проверяет `if (!card) return null`.
-- `QuickTransfer` проверяет `if (!activeCard) return null`.
-- `useActiveCard` использует `cards[0]?.id`.
-- `TransactionDetails` принимает `Card | undefined`.
-- В API-слое используются optional chaining и проверки.
-
-**Теория**
-
-**База.** `strict` — это набор строгих проверок TypeScript. Часть из них — `strictNullChecks`: `null` и `undefined` считаются отдельными типами и не могут использоваться как объект без проверки. Это заставляет явно обработать отсутствие значения через `if`, optional chaining или значение по умолчанию.
-
-**В проекте.** Для `QuickTransfer` есть `const activeCard = cards.find(...)`, а `find` может вернуть `undefined`; поэтому сразу стоит `if (!activeCard) return null`. В `DashboardPage` `selectedCard` может быть `null`, и модалка отображается только после проверки. Без строгой проверки можно было бы написать `activeCard.currency` и получить падение на пустом результате поиска. `strict` не усложняет код, а заставляет явно решать, что делать с отсутствующим значением.
-
-**Что показать**
-
-`tsconfig.json`:
-
-```json
-"strict": true
-```
-
-`src/shared/lib/getCardById.ts`:
-
-```ts
-export function getCardById(cards: Card[], cardId: number): Card | undefined {
-  return cards.find((card) => card.id === cardId)
-}
-```
-
-`src/components/BalanceWidget.tsx`:
-
-```ts
-if (!card) return null
-```
-
-`src/components/TransactionDetails.tsx`:
-
-```ts
-interface TransactionDetailsProps {
-  operation: Operation
-  card: Card | undefined
-  onClose: () => void
-}
-```
-
-##### 5. Данные из API принимаются как `unknown` и проверяются, а не `as`
-
-**Что сделано**
-
-- `transformResponse` принимает `response: unknown`.
-- `isCardArray` и `isOperationArray` проверяют структуру.
-- В API-слое нет приведения ответа через `as Card[]` или `as Operation[]`.
-- Ошибки обрабатываются через `isAxiosError`.
-- Текст ошибки извлекается через `getApiErrorMessage`.
-
-**Теория**
-
-**База.** `unknown` — безопасный тип для внешних данных: его нельзя использовать, пока не доказана структура. `as Card[]` — это только утверждение компилятору, во время выполнения ничего не проверяющее. Type guard отличается тем, что действительно проверяет поля и возвращает предикат `data is Card[]`, после чего TypeScript сужает тип.
-
-**В проекте.** В `bankApiSlice` ответ сначала приходит как `unknown`, а `transformResponse` вызывает `isCardArray` или `isOperationArray`. Guard проверяет не только наличие массива, но и типы полей: `id` и `balance` — числа, `number` и `expiry` — строки, `type` входит в `Mir | Visa | MasterCard`. Если сервер вернёт `{ cards: [...] }`, тест `rejects an invalid response format` ожидает ошибку, а не тихий успех. `as Card[]` создал бы иллюзию безопасности: компилятор поверил бы, а `card.number.slice(-4)` упал бы в рантайме. Исключения есть только вне API: `JSON.parse(item) as T` в `useLocalStorage` и `getElementById(...) as HTMLElement` в `main.tsx`.
-
-**Что показать**
-
-`src/shared/api/bankApiSlice.ts`:
-
-```ts
-transformResponse: (response: unknown) => {
-  if (!isCardArray(response)) {
-    throw new Error('Invalid response format for cards')
-  }
-  return response
-}
-```
-
-`src/shared/api/guards.ts`:
-
-```ts
-export const isCardArray = (data: unknown): data is Card[] => {
-  if (!Array.isArray(data)) return false
-  return data.every((item) => {
-    // проверка полей
-  })
-}
-```
-
-`src/shared/api/errors.ts`:
-
-```ts
-export const getApiErrorMessage = (
-  error: unknown,
-  fallback: string
-): string => {
-  // безопасное извлечение сообщения
-}
-```
-
-#### Отлично
-
-Выполняются все условия «Хорошо» плюс:
-
-##### 1. Свой generic, полезный в проекте: `useLocalStorage<T>`
-
-**Что сделано**
-
-- Написан generic-хук `useLocalStorage<T>`.
-- Он используется с `string` и `number | null`.
-- Сеттер стабизирован через `useCallback`.
-- Ошибки чтения и записи обрабатываются.
-- Дополнительно есть generic-функция `request<T>`, которая возвращает `Promise<T>`.
-
-**Теория**
-
-**База.** Generic — это параметр типа, который связывает вход и результат функции или хука. Он позволяет написать один универсальный код без `any`: тип начального значения, возвращаемого значения и сеттера остаётся одинаковым. Если вместо `T` использовать `any`, ошибки типов найдутся только в браузере.
-
-**В проекте.** Generic здесь не абстрактный пример, а рабочий инструмент: `useLocalStorage<string>('last_transfer_amount', '')` хранит введённую сумму, а `useLocalStorage<number | null>('last_transfer_target', null)` — ID выбранной карты. Возвращаемый тип `[T, (value: T) => void]` не даёт записать в сумму число или объект. Внутри хука `JSON.parse` действительно возвращает `any`, поэтому там есть `as T`, но наружу хук отдаёт уже типизированное значение. Если бы вместо generic был `any`, ошибка вроде `setTargetCardId('2')` нашлась бы только в браузере.
-
-**Что показать**
-
-`src/hooks/useLocalStorage.ts`:
-
-```ts
-export function useLocalStorage<T>(
-  key: string,
-  initialValue: T
-): [T, (value: T) => void] {
-  const [storedValue, setStoredValue] = useState<T>(() => {
-    // ...
-  })
-
-  const setValue = useCallback((value: T) => {
-    // ...
-  }, [key])
-
-  return [storedValue, setValue]
-}
-```
-
-Использование в `QuickTransfer.tsx`:
-
-```ts
-const [amount, setAmount] = useLocalStorage<string>(
-  'last_transfer_amount',
-  ''
-)
-
-const [targetCardId, setTargetCardId] = useLocalStorage<number | null>(
-  'last_transfer_target',
-  null
-)
-```
-
-##### 2. Запрос возвращает `Promise<T>`, ошибка обрабатывается с типом
-
-**Что сделано**
-
-- `request<T>` возвращает `Promise<T>`.
-- `axiosBaseQuery` использует `request<unknown>`.
-- Для ошибок используется `isAxiosError`.
-- Для извлечения текста ошибки используется `getApiErrorMessage`.
-- В `QuickTransfer` ошибка обрабатывается как `unknown`.
-
-**Теория**
-
-**База.** `Promise<T>` означает, что когда-нибудь появится значение типа `T`; `await` это значение извлекает. Ошибка в JavaScript может быть чем угодно, поэтому в TypeScript она считается `unknown`, пока не проверена. Типизированная обработка ошибки — это превращение `unknown` в понятную структуру через проверки.
-
-**В проекте.** `request<T>` в `bankApiSlice` объявлен как `Promise<T>` и возвращает `result.data`, поэтому для `getCards` тип успешного результата известен заранее — `Card[]`. После `dispatch(...).unwrap()` тест работает именно с массивом карт, а не с `unknown`. Ошибка в JavaScript не имеет одного фиксированного типа: `axiosBaseQuery` ловит `unknown`, проверяет `isAxiosError` и превращает её в `{ status?, data? }`. В UI `getApiErrorMessage` дополнительно проверяет структуру и достаёт текст из `data.error`. Так асинхронный код знает и тип успеха, и безопасный способ обработать неуспех.
-
-**Что показать**
-
-`src/shared/api/bankApiSlice.ts`:
-
-```ts
-const request = async <T,>({
-  url,
-  method,
-  data,
-}: AxiosQueryArgs): Promise<T> => {
-  const result = await apiClient.request<T>({ url, method, data })
-  return result.data
-}
-```
-
-```ts
-} catch (axiosError) {
-  if (isAxiosError(axiosError)) {
-    return {
-      error: {
-        status: axiosError.response?.status,
-        data: axiosError.response?.data ?? axiosError.message,
-      },
-    }
-  }
-
-  return {
-    error: {
-      data: axiosError instanceof Error
-        ? axiosError.message
-        : 'Unknown error',
-    },
-  }
-}
-```
-
-`src/components/QuickTransfer.tsx`:
-
-```ts
-} catch (error: unknown) {
-  setTransferState({
-    status: 'error',
-    message: getApiErrorMessage(error, 'Не удалось выполнить перевод'),
-  })
-}
-```
-
-##### 3. `ReactNode` и `ComponentProps` вместо дублирования props
-
-**Что сделано**
-
-- `Button` расширяет `ComponentProps<'button'>`.
-- `Button` принимает `children: ReactNode`.
-- `Modal` принимает `children: ReactNode`.
-- Не нужно вручную перечислять все нативные props кнопки.
-
-**Теория**
-
-**База.** `ReactNode` — это любой контент, который React может отобразить: строка, число, элемент, массив, фрагмент или `null`. `ComponentProps<'button'>` берёт все props нативной кнопки. Вместо ручного перечисления `onClick`, `disabled`, `type` и ARIA-атрибутов можно переиспользовать готовый тип.
-
-**В проекте.** В `Button.tsx` тип написан как `interface ButtonProps extends ComponentProps<'button'> { children: ReactNode }`. Благодаря `ComponentProps<'button'>` кнопка сразу поддерживает `onClick`, `disabled`, `type`, ARIA-атрибуты и всё остальное, что пробрасывается через `...rest`. `ReactNode` нужен для `children`, потому что внутрь кнопки можно передать строку, иконку, элемент или фрагмент — не только `string`. Если бы props перечислялись вручную, любой новый атрибут нативной кнопки пришлось бы добавлять в наш интерфейс отдельно.
-
-**Что показать**
-
-`src/shared/ui/Button.tsx`:
-
-```ts
-import { ComponentProps, ReactNode } from 'react'
-
-interface ButtonProps extends ComponentProps<'button'> {
-  children: ReactNode
-}
-```
-
-`src/components/Modal.tsx`:
-
-```ts
-interface ModalProps {
-  title: string
-  onClose: () => void
-  children: ReactNode
-}
-```
-
-##### 4. Discriminated union с разбором по полю-метке
-
-**Что сделано**
-
-- `TransferState` описывает состояния перевода.
-- Поле `status` является меткой.
-- Компонент проверяет `status` перед доступом к `message`.
-- `LoadingState` использует тот же подход для загрузки.
-
-**Теория**
-
-**База.** Discriminated union хранит набор состояний с общей меткой и различает их по значению этой метки. Поля, которые есть только в одном варианте, недоступны в остальных. Это заменяет отдельные флаги, которые могут противоречить друг другу.
-
-**В проекте.** В `QuickTransfer` состояние формы описано через `TransferState`: `idle`, `submitting`, `success` и `error`. Поле `message` есть только в последних двух вариантах, поэтому проверка `transferState.status === 'error'` открывает доступ к `transferState.message` законно. Из этого же статуса выводится `isSubmitting`, и кнопка «Перевести» блокируется во время запроса. Если бы хранились отдельные флаги `isSuccess` и `isError`, интерфейс мог бы одновременно показать зелёное уведомление и ошибку; union делает такие комбинации ненаписанными.
-
-**Что показать**
-
-`src/components/QuickTransfer.tsx`:
-
-```ts
-type TransferState =
-  | { status: 'idle' }
-  | { status: 'submitting' }
-  | { status: 'success'; message: string }
-  | { status: 'error'; message: string }
-```
-
-```ts
-const isSubmitting = transferState.status === 'submitting'
-
-{transferState.status === 'error' && (
-  <NoticeBanner message={transferState.message} />
-)}
-
-{transferState.status === 'success' && (
-  <NoticeBanner variant="success" message={transferState.message} />
-)}
-```
-
-##### 5. `noUncheckedIndexedAccess` и `noUnusedLocals`, проверка после `npm ci`
-
-**Что сделано**
-
-- В `tsconfig.json` включён `noUncheckedIndexedAccess`.
-- В `tsconfig.json` включён `noUnusedLocals`.
-- В `tsconfig.json` включён `noUnusedParameters`.
-- Код проверен после чистой установки `npm ci`.
-- `npm run typecheck` проходит.
-- `npm run lint` проходит.
-- `npm run build` проходит.
-
-**Теория**
-
-**База.** `noUncheckedIndexedAccess` добавляет `undefined` к результату доступа по индексу, потому что элемент массива или словаря может отсутствовать. `noUnusedLocals` и `noUnusedParameters` запрещают неиспользуемые переменные и аргументы. `npm ci` устанавливает зависимости строго из lock-файла, обеспечивая воспроизводимость.
-
-**В проекте.** В `operationsStats.ts` `statsByCategory[category]` становится `CategoryStat | undefined`, поэтому написана проверка `if (stat) stat.total += ...`. В `QuickTransfer` первый доступный получатель берётся как `availableTargets[0]`, а затем используется `?? null`. `noUnusedLocals` и `noUnusedParameters` не дают оставить неиспользуемые переменные после рефакторинга. Проверка после `npm ci` важна отдельно: она подтверждает, что проект проверяется с чистыми зависимостями из `package-lock.json`, а не только на машине, где пакеты уже установлены.
-
-**Что показать**
-
-`tsconfig.json`:
-
-```json
-{
-  "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true
-  }
-}
-```
-
-Команды:
-
-```bash
-npm ci
-npm run typecheck
-npm run lint
-npm run build
-```
-
-Пример обработки индекса в `QuickTransfer.tsx`:
-
-```ts
-const firstAvailableTarget = availableTargets[0]
-setTargetCardId(firstAvailableTarget?.id ?? null)
-```
-### 2. Намеренная ошибка компилятора
-
-На защите нужно показать ошибку компилятора и объяснить её сообщение.
-
-#### Вариант 1. Ошибка в доменном типе
-
-1. Открыть `src/shared/types/index.ts`.
-2. Найти поле:
-
-```ts
-balance: number
-```
-
-3. Временно заменить на:
-
-```ts
-balance: string
-```
-
-4. Запустить:
-
-```bash
-npm run typecheck
-```
-
-5. Ожидаемый результат: ошибки в местах, где `balance` используется как число, например:
-
-```text
-Type 'string' is not assignable to type 'number'
-```
-
-или ошибки операторов сравнения и арифметики.
-
-6. Объяснить: TypeScript проверил все использования типа `Card` и нашёл несовпадение.
-7. Вернуть `balance: number`.
-8. Снова запустить `npm run typecheck` и показать, что ошибок нет.
-
-#### Вариант 2. Короткая локальная ошибка
-
-Если не хочется менять доменный тип, можно временно добавить в любой `.ts`-файл:
-
-```ts
-const wrongAmount: number = '100'
-```
-
-Ожидаемая ошибка:
-
-```text
-TS2322: Type 'string' is not assignable to type 'number'
-```
-
-Объяснить:
-
-- `'100'` — это строка;
-- `number` — это число;
-- TypeScript не выполняет неявное преобразование;
-- нужно использовать `Number('100')`, если действительно нужна конверсия.
-
-После показа удалить строку.
-
-### 3. Записка к сдаче и список сдачи
-
-Готовый текст для записки:
-
-```text
-В проекте осознанно типизированы:
-- доменные сущности Card и Operation;
-- props и callbacks компонентов;
-- события формы через ChangeEvent<HTMLInputElement>;
-- состояния загрузки и перевода через discriminated union;
-- API-ответы через unknown и type guards;
-- ошибки API через unknown и isAxiosError;
-- переиспользуемая логика через generic useLocalStorage<T> и request<T>;
-- общие props через ReactNode и ComponentProps;
-- строгие настройки tsconfig: strict, noUncheckedIndexedAccess, noUnusedLocals.
-
-Проверки:
-- npm ci;
-- npm run typecheck;
-- npm run lint;
-- npm run build.
-
-Все команды проходят без ошибок. any и @ts-ignore не используются.
-```
-
-#### Что сдавать
-
-- Ссылку на репозиторий.
-- Лог `npm run typecheck`.
-- Короткую записку о том, что типизировано осознанно.
-- При необходимости — ссылку на запущенное приложение или скриншоты.
-
-Лог можно сохранить так:
-
-```bash
-npm run typecheck > typecheck.log 2>&1
-```
-
-### 4. План защиты ЛР7
-
-#### Чек-лист
-
-- [ ] `npm ci` проходит без ошибок.
-- [ ] `npm run typecheck` проходит без ошибок.
-- [ ] `npm run lint` проходит без ошибок.
-- [ ] `npm run build` проходит без ошибок.
-- [ ] Запущен `npm run server`.
-- [ ] Запущен `npm run dev`.
-- [ ] Главная страница загружает карты и операции.
-- [ ] Блокировка и разблокировка работают.
-- [ ] Перевод между картами одной валюты работает.
-- [ ] После перевода обновляются балансы и история.
-- [ ] Фильтры «Все», «Доходы», «Расходы» работают.
-- [ ] Модальные окна открываются и закрываются.
-- [ ] Страница `/operations` показывает статистику и диаграммы.
-- [ ] Страница 404 работает.
-- [ ] Подготовлена намеренная ошибка компилятора.
-- [ ] Подготовлена короткая записка о типизации.
-
-#### Сценарий показа
-
-1. Показать структуру проекта и объяснить слои: `pages`, `components`, `features`, `hooks`, `shared`, `server`.
-2. Показать `tsconfig.json`: `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`.
-3. Запустить `npm run typecheck` и показать успешный результат.
-4. Открыть `src/shared/types/index.ts` и показать `Card`, `Operation`, `FilterValue`, `LoadingState`.
-5. Показать props и callbacks в `CardItem.tsx` и `CardList.tsx`.
-6. Показать обработку формы в `QuickTransfer.tsx`: `ChangeEvent<HTMLInputElement>`, строка, проверка суммы.
-7. Показать `Pick`, `Omit` и `Record` в реальном использовании.
-8. Показать `useLocalStorage<T>` и generic-запрос `request<T>` с `Promise<T>`.
-9. Показать `Button` на `ComponentProps<'button'>` и `Modal` с `ReactNode`.
-10. Показать discriminated union `TransferState` и разбор по `status`.
-11. Показать API-слой: `unknown`, guard-функции, `isAxiosError`, `getApiErrorMessage`.
-12. Показать в браузере карты, блокировку, перевод, фильтры и историю.
-13. Показать намеренную ошибку компилятора и объяснить сообщение.
-14. Вернуть файл в исходное состояние и ещё раз запустить `npm run typecheck`.
-
-#### Возможные вопросы преподавателя
-
-##### Почему не `any`?
-
-`any` отключает проверку типов и позволяет ошибке проявиться только во время выполнения. В проекте вместо `any` используются конкретные типы, `unknown` и type guards.
-
-##### Чем `unknown` лучше `any`?
-
-`unknown` требует сначала проверить значение. `any` разрешает делать с ним что угодно без проверки. Для внешних данных `unknown` безопаснее.
-
-##### Почему не использовать `as` для ответа API?
-
-`as` не проверяет данные во время выполнения. Если сервер вернёт другую структуру, приложение упадёт. Guard-функция действительно проверяет поля и только потом сужает тип.
-
-##### Чем `type` отличается от `interface`?
-
-`interface` удобен для объектных моделей и расширения через `extends`. `type` удобен для union, intersections, utility types и алиасов. В проекте оба используются по назначению.
-
-##### Что такое discriminated union?
-
-Это union объектов с общим полем-меткой, например `status`. По значению метки TypeScript сужает тип и разрешает доступ только к полям конкретного варианта.
-
-##### Зачем нужен generic `useLocalStorage<T>`?
-
-Он сохраняет связь между типом значения и типом сеттера. Нельзя случайно записать в строковое значение число или объект.
-
-##### Зачем `Promise<T>`?
-
-Он показывает, какой тип будет после `await`. В проекте `request<T>` возвращает `Promise<T>`, поэтому результат запроса типизирован.
-
-##### Что делает `noUncheckedIndexedAccess`?
-
-Он делает результат индексации `T | undefined`. Код обязан проверить значение перед использованием. Это защищает от выхода за границы массива и отсутствующих ключей.
-
-##### Почему TypeScript версии 6, а не 7?
-
-`typescript-eslint@8.72.1` поддерживает TypeScript в диапазоне `>=4.8.4 <6.1.0`. TypeScript 7 несовместим с текущей версией линтера. Для стабильной проверки типов и линтинга используется TypeScript 6.
-
-##### Что будет, если API вернёт неверные данные?
-
-`transformResponse` получит `unknown`, guard-функция вернёт `false`, и запрос завершится ошибкой. В интерфейсе появится уведомление, а не частично неверные данные.
-
-##### Где хранится состояние?
-
-Глобальное состояние — в Redux Store: активная карта и фильтр. Данные API — в кеше RTK Query. Локальное состояние компонентов — в `useState`. Часть пользовательских настроек — в `localStorage`.
-
-##### Почему `useBankData` вызывается в нескольких местах?
-
-RTK Query дедуплицирует одинаковые запросы и использует кеш. Это позволяет `Layout` и страницам независимо получать одни и те же данные без дублирования сетевых запросов.
-
-##### Как обновляются данные после перевода?
-
-Mutation `createTransfer` инвалидирует теги `Card/LIST` и `Operation/LIST`. RTK Query автоматически повторно загружает карты и операции, поэтому балансы и история обновляются без ручного перезапуска.
-
----
-
-## Часть 2. ЛР №8 — Unit и e2e-тестирование
-
-Проект ЛР7 продолжается: тесты добавляются к уже существующему TypeScript-проекту, приложение не переписывается с нуля. Ниже критерии идут в том же порядке, что и в PDF.
+Тесты добавляются к уже существующему TypeScript-проекту, приложение не переписывается с нуля. Ниже критерии идут в том же порядке, что и в PDF.
 
 ### 1. Подготовка по критериям
 
@@ -940,7 +40,7 @@ Mutation `createTransfer` инвалидирует теги `Card/LIST` и `Oper
 
 **Что сказать**
 
-Unit-тест проверяет одну небольшую функцию изолированно. Для ЛР7 у нас было много чистой логики — форматирование сумм и карт, сортировка операций, статистика, поиск карты, guard-функции. На этих функциях удобно показать, что мы умеем тестировать обычное поведение без браузера и сервера.
+Unit-тест проверяет одну небольшую функцию изолированно. В проекте много чистой логики — форматирование сумм и карт, сортировка операций, статистика, поиск карты, guard-функции. На этих функциях удобно показать, что мы умеем тестировать обычное поведение без браузера и сервера.
 
 ##### 2. Правильный результат на обычных данных, а также на пустых или неверных, где это уместно
 
@@ -1807,3 +907,210 @@ await expect(newOperation).toContainText(/-100/)
 10. Открыть `e2e/dashboard.spec.ts` и показать сценарий перевода: действия пользователя и проверки на странице.
 11. Запустить `npm run test:e2e` и показать 5 пройденных браузерных сценариев.
 12. При необходимости открыть `README.md` и показать, что запуск сайта и тестов описан.
+
+---
+
+## Часть 2. ЛР №9 — NestJS и база данных
+
+### 1. Подготовка по критериям
+
+#### Удовлетворительно
+
+##### 1. Модуль NestJS с GET списка и GET по идентификатору
+
+**Что сделано**
+
+- REST API вынесен в `backend/`: `AppModule` подключает `ConfigModule`, Mongoose и feature-модули (`backend/src/app.module.ts:12`).
+- Модули `CardsModule` и `OperationsModule` владеют контроллерами, сервисами и моделями MongoDB.
+- Списки и записи по id отдают `GET /api/cards`, `GET /api/cards/:id`, `GET /api/operations`, `GET /api/operations/:id`.
+- Данные не хардкодятся в памяти: сервисы используют Mongoose-модели (`backend/src/cards/cards.service.ts:16`, `backend/src/operations/operations.service.ts:16`).
+- Если `MONGODB_URI` не задан, поднимается настоящий локальный `mongod` через `mongodb-memory-server` (`backend/src/database.ts:5`).
+
+**Теория**
+
+**База.** NestJS строит приложение из модулей. Модуль группирует контроллеры и провайдеры; контроллер принимает HTTP-запрос, сервис содержит логику, а репозиторий или ODM работает с данными. Mongoose — ODM для MongoDB: он описывает схему документа и даёт типизированные методы `find()`, `findOne()`, `create()`, `findOneAndUpdate()`.
+
+**В проекте.** `CardsController` не знает о MongoDB: он вызывает `CardsService`, а тот уже обращается к `Model<CardDocument>`. Поэтому смену хранилища или добавление кэша можно делать в сервисе, не переписывая HTTP-слой. Вместо мока-массива используется реальный процесс `mongod`, и тесты поднимают отдельный инстанс БД.
+
+**Что показать**
+
+1. Открыть `backend/src/app.module.ts` и показать импорты feature-модулей.
+2. Открыть `backend/src/cards/cards.controller.ts:10` и `backend/src/operations/operations.controller.ts:10`.
+3. Открыть сервисы и показать запросы к Mongoose-моделям.
+4. Запустить `npm run server` и открыть `http://localhost:3001/api/cards`.
+
+##### 2. Данные показаны в интерфейсе
+
+**Что сделано**
+
+- RTK Query получает списки карт и операций в `src/hooks/useBankData.ts:5`.
+- Детали карты загружаются через `useGetCardByIdQuery` в `src/pages/DashboardPage.tsx:21`.
+- Детали операции загружаются через `useGetOperationByIdQuery` в `src/pages/OperationsPage.tsx:21`.
+- Ответы проверяются guard-функциями, поэтому невалидный JSON не попадает в состояние приложения.
+
+**Теория**
+
+**База.** RTK Query кэширует результат по endpoint и аргументу. Для списка аргумента нет, для деталей аргументом служит id. Это позволяет показывать данные в модальном окне, не загружая весь список заново.
+
+**В проекте.** При клике на карту открывается модалка с `useGetCardByIdQuery(cardId)`, а при клике на операцию — `useGetOperationByIdQuery(operationId)`. Guard-функции проверяют форму ответа до попадания в UI.
+
+**Что показать**
+
+1. Открыть главную страницу и модалку деталей карты.
+2. Открыть страницу `/operations` и модалку деталей операции.
+3. Показать Network-запросы `GET /api/cards/:id` и `GET /api/operations/:id`.
+
+#### Хорошо
+
+##### 3. POST создаёт запись
+
+**Что сделано**
+
+- `POST /api/cards` и `POST /api/operations` создают документы в MongoDB.
+- Новый `id` вычисляется как следующий за максимальным.
+- DTO требуют все редактируемые поля и проходят глобальную валидацию.
+
+**Теория**
+
+**База.** POST идемпотентен только при дополнительной логике; в учебном API каждый успешный вызов создаёт новую запись. Тело запроса описывается DTO, а `ValidationPipe` превращает невалидное тело в `400` до вызова сервиса.
+
+**В проекте.** `CardsService.create()` и `OperationsService.create()` вызывают `Model.create()`, затем сериализуют документ в формат, который ожидает фронтенд.
+
+**Что показать**
+
+- `backend/src/cards/cards.controller.ts:22`, `backend/src/operations/operations.controller.ts:22`.
+- Тест `creates a card with POST and verifies it with GET` в `backend/test/http.spec.ts:84`.
+
+##### 4. PUT заменяет все редактируемые данные записи
+
+**Что сделано**
+
+- `ReplaceCardDto` и `ReplaceOperationDto` наследуют обязательные поля Create DTO.
+- Сервисы передают в `$set` весь DTO, поэтому отсутствующие поля не сохраняют старые значения.
+- После PUT тест выполняет GET и сравнивает запись целиком.
+
+**Теория**
+
+**База.** PUT означает полную замену ресурса: клиент обязан прислать все редактируемые поля. На практике это отличает его от PATCH, где можно прислать только одно поле.
+
+**В проекте.** В `backend/src/cards/cards.service.ts:54` используется `findOneAndUpdate` с `$set: { ...update }` и `runValidators: true`. Поскольку DTO обязателен целиком, заменяются все редактируемые поля.
+
+**Что показать**
+
+- `backend/src/cards/dto/card.dto.ts:27`, `backend/src/operations/dto/operation.dto.ts:23`.
+- Тест `replaces all card fields with PUT and verifies it with GET` в `backend/test/http.spec.ts:91`.
+
+##### 5. PATCH меняет только переданные поля
+
+**Что сделано**
+
+- PATCH DTO имеют необязательные поля.
+- `@ValidateIf((_object, value) => value !== undefined)` пропускает только `undefined`; `null` считается невалидным и даёт `400`, а не внутренний сбой.
+- `forbidNonWhitelisted: true` отклоняет опечатки в именах полей.
+- После PATCH тест выполняет GET и проверяет, что остальные поля не изменились.
+
+**Теория**
+
+**База.** PATCH — частичное изменение. Непереданные поля должны остаться прежними, а неизвестные поля лучше не игнорировать молча: иначе опечатка выглядит как успешная операция.
+
+**В проекте.** В `applyUpdate()` в `$set` попадает только объект DTO. Глобальный pipe в `backend/src/common/validation.pipe.ts:23` включает `whitelist` и `forbidNonWhitelisted`.
+
+**Что показать**
+
+- `backend/src/cards/dto/card.dto.ts:29`, `backend/src/operations/dto/operation.dto.ts:25`.
+- Тест `changes only passed card fields with PATCH and verifies it with GET` в `backend/test/http.spec.ts:108`.
+- Тест `rejects unknown and null patch fields with 400`.
+
+#### Отлично
+
+##### 6. HTTP 400 указывает, что исправить в запросе
+
+**Что сделано**
+
+- DTO содержат русские сообщения для каждого ограничения: `Укажите номер карты`, `Баланс не может быть отрицательным`, `Сумма перевода должна быть числом` и так далее.
+- `validationExceptionFactory` добавляет имя поля и заменяет сообщение class-validator для неизвестных полей.
+- `ApiExceptionsFilter` собирает сообщение в формате `Исправьте: Поле «balance»: Баланс не может быть отрицательным`.
+- Нечисловой id тоже даёт понятный `400` через `ParseIntPipe` с собственным `exceptionFactory`.
+- Демо-эндпоинт `GET /api/demo/bad-request` возвращает `400` с сообщением.
+
+**Теория**
+
+**База.** Клиенту недостаточно статуса `400`: нужно назвать поле и правило. Хорошее сообщение позволяет исправить запрос без чтения серверного кода.
+
+**В проекте.** Валидация происходит на границе HTTP-слоя. Ошибки `class-validator` превращаются в `BadRequestException`, а общий фильтр нормализует ответ в `{ error: string }`, тот же формат, который использует фронтенд.
+
+**Что показать**
+
+```bash
+curl -i -X POST http://localhost:3001/api/cards \
+  -H 'Content-Type: application/json' \
+  -d '{"number":"","balance":"много","currency":"","isBlocked":"да","expiry":"","type":"Unknown"}'
+```
+
+Ожидаемый статус `400`, а в теле — `Исправьте:`, имя поля и конкретное требование.
+
+##### 7. HTTP 500 называет операцию и не раскрывает технические детали
+
+**Что сделано**
+
+- `runOperation()` оборачивает сервисные методы и сохраняет название операции.
+- `InternalOperationError` не переоборачивается повторно.
+- `ApiExceptionsFilter` возвращает `{ error: 'Внутренняя ошибка при выполнении операции «...». Попробуйте позже.' }`.
+- Стек, имя класса и внутреннее сообщение пишутся только в серверный лог; в HTTP-ответе их нет.
+- `DemoService.failDuringFetch()` намеренно выбрасывает сбой из сервиса — это учебное воспроизведение отказа.
+
+**Теория**
+
+**База.** Клиенту нужно знать, что именно не удалось, но не нужно знать стек вызовов, имена внутренних классов и детали инфраструктуры. Технические детали нужны в логах разработчику, а пользователю — спокойное сообщение с названием операции.
+
+**В проекте.** Оборачивание на уровне сервиса даёт одинаковый формат ошибки для всех CRUD-методов. Фильтр перехватывает и `HttpException`, и обычные ошибки, поэтому неожиданный сбой не превращается в неструктурированный ответ NestJS.
+
+**Что показать**
+
+```bash
+curl -i http://localhost:3001/api/demo/bad-request
+curl -i http://localhost:3001/api/demo/internal-error
+```
+
+Ожидаемые ответы:
+
+```json
+{"error":"Исправьте: передайте корректное тело запроса"}
+```
+
+```json
+{"error":"Внутренняя ошибка при выполнении операции «демонстрационный запрос». Попробуйте позже."}
+```
+
+### 2. План защиты ЛР9
+
+#### Что сдавать
+
+- Ссылка на репозиторий.
+- Обновлённый `README.md` с запуском NestJS API и MongoDB.
+- Вывод команд `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:backend`, `npm run test:e2e`.
+
+#### Чек-лист
+
+- [ ] `npm run typecheck` проходит, включая backend и e2e.
+- [ ] `npm run lint` проходит.
+- [ ] `npm test` проходит: 82 unit-теста.
+- [ ] `npm run test:backend` проходит: 16 HTTP-тестов.
+- [ ] `npm run test:e2e` проходит: 7 сценариев.
+- [ ] Умею объяснить разницу между POST, PUT и PATCH.
+- [ ] Умею объяснить, почему после изменения обязательно вызывается GET.
+- [ ] Умею объяснить, чем отличаются сообщения для `400` и `500`.
+- [ ] Умею показать, что технические детали уходят в лог, но не в ответ.
+
+#### Сценарий показа
+
+1. Показать `backend/src/app.module.ts` и объяснить модульную структуру NestJS.
+2. Открыть `GET`-методы в `cards.controller.ts` и `operations.controller.ts`, затем сервисы с запросами к Mongoose.
+3. Запустить API и показать списки и детали в интерфейсе.
+4. Показать POST, PUT и PATCH в контроллерах и DTO с обязательными/необязательными полями.
+5. Открыть `backend/test/http.spec.ts`: после каждой мутации показан GET и проверка результата.
+6. Показать DTO-сообщения и `validationExceptionFactory` для `400`.
+7. Вызвать `GET /api/demo/bad-request` и показать сообщение с полем.
+8. Показать `runOperation()`, `InternalOperationError` и фильтр для `500`.
+9. Вызвать `GET /api/demo/internal-error` и показать сообщение без стека.
+10. Запустить `npm run test:backend` и `npm run test:e2e` и показать зелёные результаты.

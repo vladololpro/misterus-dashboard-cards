@@ -9,17 +9,20 @@ import CardDetails from '@components/CardDetails'
 import QuickTransfer from '@components/QuickTransfer'
 import { useActiveCard } from '../hooks/useActiveCard'
 import { useBankData } from '../hooks/useBankData'
-import { useToggleCardBlockMutation } from '@shared/api/bankApiSlice'
+import { useGetCardByIdQuery, useToggleCardBlockMutation } from '@shared/api/bankApiSlice'
 import { RootState } from '../app/store'
-import { Card, LoadingState } from '../shared/types'
+import { LoadingState } from '../shared/types'
 
 function DashboardPage() {
   const [blockError, setBlockError] = useState<string | null>(null)
-  const [selectedCard, setSelectedCard] = useState<Card | null>(null)
+  const [selectedCardId, setSelectedCardId] = useState<number | null>(null)
   const filter = useSelector((state: RootState) => state.filter.value)
 
   const { cards, operations, isLoading, isError, refresh } = useBankData()
   const [toggleCardBlock] = useToggleCardBlockMutation()
+  const { data: selectedCard } = useGetCardByIdQuery(selectedCardId ?? 0, {
+    skip: selectedCardId === null,
+  })
 
   const { activeCardId, setActiveCardId, activeCard, activeOperations } =
     useActiveCard(cards, operations, filter)
@@ -89,7 +92,7 @@ function DashboardPage() {
             activeCardId={activeCardId}
             onSelectCard={setActiveCardId}
             onToggleBlock={handleToggleBlock}
-            onShowDetails={setSelectedCard}
+            onShowDetails={(card) => setSelectedCardId(card.id)}
           />
           
           <BalanceWidget card={activeCard} />
@@ -107,10 +110,10 @@ function DashboardPage() {
         </div>
       )}
 
-      {selectedCard && (
-        <CardDetails 
-          card={selectedCard} 
-          onClose={() => setSelectedCard(null)} 
+      {selectedCardId !== null && selectedCard && (
+        <CardDetails
+          card={selectedCard}
+          onClose={() => setSelectedCardId(null)}
         />
       )}
     </>

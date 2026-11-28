@@ -1,5 +1,5 @@
 import type { Card, Operation } from '@shared/types'
-import { isCardArray, isOperationArray } from '../guards'
+import { isCard, isCardArray, isOperation, isOperationArray } from '../guards'
 
 const validCard: Card = {
   id: 1,
@@ -70,5 +70,19 @@ describe('isOperationArray', () => {
     ['null item', null],
   ])('rejects %s', (_label, value) => {
     expect(isOperationArray([value])).toBe(false)
+  })
+})
+
+describe('single-item guards', () => {
+  test('isCard accepts a valid card and rejects invalid data', () => {
+    expect(isCard(validCard)).toBe(true)
+    expect(isCard(null)).toBe(false)
+    expect(isCard({ ...validCard, type: 'PayPal' })).toBe(false)
+  })
+
+  test('isOperation accepts a valid operation and rejects invalid data', () => {
+    expect(isOperation(validOperation)).toBe(true)
+    expect(isOperation(null)).toBe(false)
+    expect(isOperation({ ...validOperation, amount: '-100' })).toBe(false)
   })
 })

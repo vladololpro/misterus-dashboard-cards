@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 
+const API_URL = 'http://127.0.0.1:3001/api'
+
 const ensureUnblocked = async (card: Locator) => {
   if (await card.getByText('Заблокирована').count()) {
     await card.getByRole('button', { name: 'Разблокировать' }).click()
@@ -16,7 +18,7 @@ test('загружает карты и операции на главную ст
   await expect(page.getByText('Быстрый перевод')).toBeVisible()
 })
 
-test('блокирует и разблокирует карту', async ({ page }) => {
+test('блокирует и разблокирует карту', async ({ page, request }) => {
   await page.goto('/')
 
   const firstCard = page.locator('.card-item').filter({ hasText: '**** 1234' })
@@ -26,12 +28,20 @@ test('блокирует и разблокирует карту', async ({ page 
   await expect(firstCard.getByText('Заблокирована')).toBeVisible()
   await expect(firstCard.getByRole('button', { name: 'Разблокировать' })).toBeVisible()
 
+  const blockedResponse = await request.get(`${API_URL}/cards/1`)
+  expect(blockedResponse.ok()).toBeTruthy()
+  expect((await blockedResponse.json()).isBlocked).toBe(true)
+
   await firstCard.getByRole('button', { name: 'Разблокировать' }).click()
   await expect(firstCard.getByText('Заблокирована')).toHaveCount(0)
   await expect(firstCard.getByRole('button', { name: 'Заблокировать' })).toBeVisible()
+
+  const unblockedResponse = await request.get(`${API_URL}/cards/1`)
+  expect(unblockedResponse.ok()).toBeTruthy()
+  expect((await unblockedResponse.json()).isBlocked).toBe(false)
 })
 
-test('выполняет перевод и показывает результат на странице', async ({ page }) => {
+test('выполняет перевод и показывает результат на странице', async ({ page, request }) => {
   await page.goto('/')
 
   const sourceCard = page.locator('.card-item').filter({ hasText: '**** 1234' })
@@ -56,6 +66,18 @@ test('выполняет перевод и показывает результа
     .first()
   await expect(newOperation).toBeVisible()
   await expect(newOperation).toContainText(/-100/)
+
+  const sourceResponse = await request.get(`${API_URL}/cards/1`)
+  const targetResponse = await request.get(`${API_URL}/cards/2`)
+  const operationsResponse = await request.get(`${API_URL}/operations`)
+
+  expect((await sourceResponse.json()).balance).toBe(12400)
+  expect((await targetResponse.json()).balance).toBe(3300)
+  expect(await operationsResponse.json()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ title: 'Перевод на карту **** 5678', amount: -100 }),
+    ]),
+  )
 })
 
 test('фильтрует историю по доходам и расходам', async ({ page }) => {

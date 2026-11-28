@@ -203,3 +203,53 @@ describe('createTransfer', () => {
     ).rejects.toEqual({ data: 'Network down' })
   })
 })
+
+describe('getCardById', () => {
+  test('loads one card by id', async () => {
+    requestMock.mockResolvedValue(ok(card))
+
+    const store = createTestStore()
+    const result = await store.dispatch(bankApiSlice.endpoints.getCardById.initiate(card.id)).unwrap()
+
+    expect(result).toEqual(card)
+    expect(requestMock).toHaveBeenCalledWith({ url: `/api/cards/${card.id}`, method: 'GET', data: undefined })
+  })
+
+  test('rejects an invalid response format', async () => {
+    requestMock.mockResolvedValue(ok({ id: card.id }))
+
+    const store = createTestStore()
+
+    await expect(
+      store.dispatch(bankApiSlice.endpoints.getCardById.initiate(card.id)).unwrap()
+    ).rejects.toMatchObject({ message: 'Invalid response format for card' })
+  })
+})
+
+describe('getOperationById', () => {
+  test('loads one operation by id', async () => {
+    requestMock.mockResolvedValue(ok(operation))
+
+    const store = createTestStore()
+    const result = await store
+      .dispatch(bankApiSlice.endpoints.getOperationById.initiate(operation.id))
+      .unwrap()
+
+    expect(result).toEqual(operation)
+    expect(requestMock).toHaveBeenCalledWith({
+      url: `/api/operations/${operation.id}`,
+      method: 'GET',
+      data: undefined,
+    })
+  })
+
+  test('rejects an invalid response format', async () => {
+    requestMock.mockResolvedValue(ok({ id: operation.id }))
+
+    const store = createTestStore()
+
+    await expect(
+      store.dispatch(bankApiSlice.endpoints.getOperationById.initiate(operation.id)).unwrap()
+    ).rejects.toMatchObject({ message: 'Invalid response format for operation' })
+  })
+})

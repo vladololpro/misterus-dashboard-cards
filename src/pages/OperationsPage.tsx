@@ -11,14 +11,17 @@ import NoticeBanner from '@components/NoticeBanner'
 import CategoryPieChart from '@components/CategoryPieChart'
 import TransactionDetails from '@components/TransactionDetails'
 import { useBankData } from '../hooks/useBankData'
+import { useGetOperationByIdQuery } from '@shared/api/bankApiSlice'
 import { RootState } from '../app/store'
-import { Operation } from '../shared/types'
 
 function OperationsPage() {
   const dispatch = useDispatch()
   const currentFilter = useSelector((state: RootState) => state.filter.value)
-  const [selectedOp, setSelectedOp] = useState<Operation | null>(null)
+  const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null)
   const { cards, operations, isLoading, isError, refresh } = useBankData()
+  const { data: selectedOperation } = useGetOperationByIdQuery(selectedOperationId ?? 0, {
+    skip: selectedOperationId === null,
+  })
 
   const hasData = cards.length > 0 || operations.length > 0
 
@@ -153,7 +156,7 @@ function OperationsPage() {
                   <li 
                     key={op.id} 
                     className="history-item"
-                    onClick={() => setSelectedOp(op)}
+                    onClick={() => setSelectedOperationId(op.id)}
                     style={{ cursor: 'pointer' }}
                   >
                     <div className="history-item__left">
@@ -184,11 +187,11 @@ function OperationsPage() {
         </>
       )}
 
-      {selectedOp && (
-        <TransactionDetails 
-          operation={selectedOp}
-          card={getCardInfo(selectedOp.cardId)}
-          onClose={() => setSelectedOp(null)}
+      {selectedOperation && (
+        <TransactionDetails
+          operation={selectedOperation}
+          card={getCardInfo(selectedOperation.cardId)}
+          onClose={() => setSelectedOperationId(null)}
         />
       )}
     </div>
