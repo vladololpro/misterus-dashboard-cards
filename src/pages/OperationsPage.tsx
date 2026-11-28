@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { FILTERS, setFilter } from '../features/filter/filterSlice'
+import { CHART_CURRENCIES, FILTERS, setChartCurrency, setFilter } from '../features/filter/filterSlice'
 import { formatMoney } from '@shared/lib/formatMoney'
 import { formatCardNumber } from '@shared/lib/formatCard'
 import { getMerchantIcon } from '@shared/lib/getMerchantIcon'
@@ -14,18 +14,11 @@ import { useBankData } from '../hooks/useBankData'
 import { useGetOperationByIdQuery } from '@shared/api/bankApiSlice'
 import { RootState } from '../app/store'
 
-type ChartCurrency = '₽' | '$'
-
-const CHART_CURRENCIES: { value: ChartCurrency; label: string }[] = [
-  { value: '₽', label: 'Рубли ₽' },
-  { value: '$', label: 'Доллары $' },
-]
-
 function OperationsPage() {
   const dispatch = useDispatch()
   const currentFilter = useSelector((state: RootState) => state.filter.value)
+  const chartCurrency = useSelector((state: RootState) => state.filter.chartCurrency)
   const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null)
-  const [chartCurrency, setChartCurrency] = useState<ChartCurrency>('₽')
   const { cards, operations, isLoading, isError, refresh } = useBankData()
   const { currentData: selectedOperation } = useGetOperationByIdQuery(selectedOperationId ?? 0, {
     skip: selectedOperationId === null,
@@ -140,7 +133,7 @@ function OperationsPage() {
                   key={value}
                   type="button"
                   className={chartCurrency === value ? 'filter-btn filter-btn--active' : 'filter-btn'}
-                  onClick={() => setChartCurrency(value)}
+                  onClick={() => dispatch(setChartCurrency(value))}
                 >
                   {label}
                 </button>

@@ -2,7 +2,7 @@ import { Card, CardWithStats, Operation } from '../types'
 import { getCardById } from './getCardById'
 import { getMerchantIcon } from './getMerchantIcon'
 
-export interface CurrencyStat {
+interface CurrencyStat {
   currency: string
   income: number
   expense: number
@@ -13,7 +13,7 @@ export interface CategoryStat {
   total: number
 }
 
-export interface OperationsStats {
+interface OperationsStats {
   currencyStats: CurrencyStat[]
   operationsByCard: CardWithStats[]
   incomeChartData: CategoryStat[]

@@ -18,6 +18,7 @@ export interface Operation {
 }
 
 export type FilterValue = 'all' | 'income' | 'expense'
+export type ChartCurrency = '₽' | '$'
 
 export type CardBalanceInfo = Pick<Card, 'balance' | 'currency' | 'isBlocked'>
 

@@ -1,7 +1,9 @@
+import { digitsOnly } from './maskedInput'
+
 const EXPIRY_DIGITS = 4
 
 export function normalizeExpiry(value: string): string {
-  return value.replace(/\D/g, '')
+  return digitsOnly(value)
 }
 
 export function formatExpiryInput(value: string, addTrailingSlash = true): string {

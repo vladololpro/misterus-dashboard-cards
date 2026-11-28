@@ -1,4 +1,11 @@
-import { FILTERS, isFilterValue, setFilter } from '../filterSlice'
+import {
+  CHART_CURRENCIES,
+  FILTERS,
+  isChartCurrency,
+  isFilterValue,
+  setChartCurrency,
+  setFilter,
+} from '../filterSlice'
 import filterReducer from '../filterSlice'
 
 describe('isFilterValue', () => {
@@ -8,6 +15,16 @@ describe('isFilterValue', () => {
 
   test.each(['', 'ALL', 'unknown', null, undefined, 1, {}])('rejects %p', (value) => {
     expect(isFilterValue(value)).toBe(false)
+  })
+})
+
+describe('isChartCurrency', () => {
+  test.each(['₽', '$'])('accepts %s', (value) => {
+    expect(isChartCurrency(value)).toBe(true)
+  })
+
+  test.each(['', 'rub', 'usd', null, undefined, 1, {}])('rejects %p', (value) => {
+    expect(isChartCurrency(value)).toBe(false)
   })
 })
 
@@ -21,12 +38,34 @@ describe('FILTERS', () => {
   })
 })
 
+describe('CHART_CURRENCIES', () => {
+  test('contains chart currencies with labels', () => {
+    expect(CHART_CURRENCIES).toEqual([
+      { value: '₽', label: 'Рубли ₽' },
+      { value: '$', label: 'Доллары $' },
+    ])
+  })
+})
+
 describe('filterReducer', () => {
   test('updates the filter value', () => {
-    expect(filterReducer({ value: 'all' }, setFilter('income'))).toEqual({ value: 'income' })
+    expect(filterReducer({ value: 'all', chartCurrency: '₽' }, setFilter('income'))).toEqual({
+      value: 'income',
+      chartCurrency: '₽',
+    })
+  })
+
+  test('updates the chart currency', () => {
+    expect(filterReducer({ value: 'all', chartCurrency: '₽' }, setChartCurrency('$'))).toEqual({
+      value: 'all',
+      chartCurrency: '$',
+    })
   })
 
   test('keeps state on an unknown action', () => {
-    expect(filterReducer({ value: 'expense' }, { type: 'unknown' })).toEqual({ value: 'expense' })
+    expect(filterReducer({ value: 'expense', chartCurrency: '$' }, { type: 'unknown' })).toEqual({
+      value: 'expense',
+      chartCurrency: '$',
+    })
   })
 })

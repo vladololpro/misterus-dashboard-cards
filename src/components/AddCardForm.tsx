@@ -12,6 +12,7 @@ import {
   normalizeExpiry,
   removeExpiryDigit,
 } from '../shared/lib/formatExpiry'
+import type { MaskedInputEdit } from '../shared/lib/maskedInput'
 import { Card } from '../shared/types'
 import NoticeBanner from './NoticeBanner'
 
@@ -37,12 +38,24 @@ function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
     normalizedNumber === normalizeCardNumber(DEMO_CARD.number) &&
     normalizeExpiry(expiry) === normalizeExpiry(DEMO_CARD.expiry)
 
-  const handleNumberChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setNumber(formatCardInput(event.target.value))
+  const resetError = () => {
     if (state.status !== 'submitting') setState({ status: 'idle' })
   }
 
-  const handleNumberKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleMaskedChange = (
+    event: ChangeEvent<HTMLInputElement>,
+    format: (value: string) => string,
+    setValue: (value: string) => void
+  ) => {
+    setValue(format(event.target.value))
+    resetError()
+  }
+
+  const handleMaskedKeyDown = (
+    event: KeyboardEvent<HTMLInputElement>,
+    removeDigit: (value: string, caret: number) => MaskedInputEdit,
+    setValue: (value: string) => void
+  ) => {
     if (event.key !== 'Backspace') return
 
     const input = event.currentTarget
@@ -51,33 +64,11 @@ function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
 
     if (start === null || end === null || start !== end) return
 
-    const result = removeDigitBeforeSpace(input.value, start)
+    const result = removeDigit(input.value, start)
     if (result.value === input.value) return
 
     event.preventDefault()
-    setNumber(result.value)
-    requestAnimationFrame(() => input.setSelectionRange(result.caret, result.caret))
-  }
-
-  const handleExpiryChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setExpiry(formatExpiryInput(event.target.value))
-    if (state.status !== 'submitting') setState({ status: 'idle' })
-  }
-
-  const handleExpiryKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Backspace') return
-
-    const input = event.currentTarget
-    const start = input.selectionStart
-    const end = input.selectionEnd
-
-    if (start === null || end === null || start !== end) return
-
-    const result = removeExpiryDigit(input.value, start)
-    if (result.value === input.value) return
-
-    event.preventDefault()
-    setExpiry(result.value)
+    setValue(result.value)
     requestAnimationFrame(() => input.setSelectionRange(result.caret, result.caret))
   }
 
@@ -130,8 +121,8 @@ function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
           <input
             className="add-card__input add-card__input--number"
             value={number}
-            onChange={handleNumberChange}
-            onKeyDown={handleNumberKeyDown}
+            onChange={(event) => handleMaskedChange(event, formatCardInput, setNumber)}
+            onKeyDown={(event) => handleMaskedKeyDown(event, removeDigitBeforeSpace, setNumber)}
             placeholder="4207 9876 5432 3456"
             inputMode="numeric"
             autoComplete="off"
@@ -144,8 +135,8 @@ function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
           <input
             className="add-card__input add-card__input--expiry"
             value={expiry}
-            onChange={handleExpiryChange}
-            onKeyDown={handleExpiryKeyDown}
+            onChange={(event) => handleMaskedChange(event, formatExpiryInput, setExpiry)}
+            onKeyDown={(event) => handleMaskedKeyDown(event, removeExpiryDigit, setExpiry)}
             placeholder="11/29"
             inputMode="numeric"
             autoComplete="off"
