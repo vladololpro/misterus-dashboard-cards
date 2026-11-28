@@ -5,6 +5,7 @@ interface CategoryPieChartProps {
   data: CategoryStat[]
   total: number
   emptyMessage: string
+  currency?: string
 }
 
 const CHART_COLORS = ['#4CAF50', '#2196F3', '#FF9800', '#E91E63', '#9C27B0', '#795548']
@@ -13,7 +14,7 @@ const FALLBACK_COLOR = '#78909c'
 const getColor = (index: number): string =>
   CHART_COLORS[index % CHART_COLORS.length] ?? FALLBACK_COLOR
 
-function CategoryPieChart({ data, total, emptyMessage }: CategoryPieChartProps) {
+function CategoryPieChart({ data, total, emptyMessage, currency = '₽' }: CategoryPieChartProps) {
   if (data.length === 0 || total <= 0) {
     return <p className="load-empty">{emptyMessage}</p>
   }
@@ -44,7 +45,7 @@ function CategoryPieChart({ data, total, emptyMessage }: CategoryPieChartProps) 
               className="legend-color"
               style={{ background: getColor(index) }}
             ></span>
-            <span>{category.category} — {formatMoney(category.total, '₽')}</span>
+            <span>{category.category} — {formatMoney(category.total, currency)}</span>
           </div>
         ))}
       </div>

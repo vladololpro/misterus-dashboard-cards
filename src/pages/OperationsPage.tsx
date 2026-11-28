@@ -14,12 +14,20 @@ import { useBankData } from '../hooks/useBankData'
 import { useGetOperationByIdQuery } from '@shared/api/bankApiSlice'
 import { RootState } from '../app/store'
 
+type ChartCurrency = '₽' | '$'
+
+const CHART_CURRENCIES: { value: ChartCurrency; label: string }[] = [
+  { value: '₽', label: 'Рубли ₽' },
+  { value: '$', label: 'Доллары $' },
+]
+
 function OperationsPage() {
   const dispatch = useDispatch()
   const currentFilter = useSelector((state: RootState) => state.filter.value)
   const [selectedOperationId, setSelectedOperationId] = useState<number | null>(null)
+  const [chartCurrency, setChartCurrency] = useState<ChartCurrency>('₽')
   const { cards, operations, isLoading, isError, refresh } = useBankData()
-  const { data: selectedOperation } = useGetOperationByIdQuery(selectedOperationId ?? 0, {
+  const { currentData: selectedOperation } = useGetOperationByIdQuery(selectedOperationId ?? 0, {
     skip: selectedOperationId === null,
   })
 
@@ -32,7 +40,10 @@ function OperationsPage() {
     expenseChartData,
     totalIncome,
     totalExpense,
-  } = useMemo(() => buildOperationsStats(cards, operations), [cards, operations])
+  } = useMemo(
+    () => buildOperationsStats(cards, operations, chartCurrency),
+    [cards, operations, chartCurrency]
+  )
 
   const getCardInfo = (cardId: number) => getCardById(cards, cardId)
 
@@ -114,11 +125,35 @@ function OperationsPage() {
             })}
           </div>
 
+          <div className="transactions-header charts-header">
+            <div className="charts-header__title">
+              <h3 className="section-title">Диаграммы</h3>
+              <span className="charts-header__hint">Показываем операции только выбранной валюты</span>
+            </div>
+            <div
+              className="filter-bar filter-bar--compact"
+              role="group"
+              aria-label="Валюта диаграмм"
+            >
+              {CHART_CURRENCIES.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={chartCurrency === value ? 'filter-btn filter-btn--active' : 'filter-btn'}
+                  onClick={() => setChartCurrency(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <h3 className="section-title">Диаграмма зачислений</h3>
           <CategoryPieChart
             data={incomeChartData}
             total={totalIncome}
             emptyMessage="Нет данных о зачислениях."
+            currency={chartCurrency}
           />
 
           <h3 className="section-title">Диаграмма расходов</h3>
@@ -126,6 +161,7 @@ function OperationsPage() {
             data={expenseChartData}
             total={totalExpense}
             emptyMessage="Нет данных о расходах."
+            currency={chartCurrency}
           />
 
           <div className="transactions-header">
@@ -187,7 +223,7 @@ function OperationsPage() {
         </>
       )}
 
-      {selectedOperation && (
+      {selectedOperationId !== null && selectedOperation && (
         <TransactionDetails
           operation={selectedOperation}
           card={getCardInfo(selectedOperation.cardId)}

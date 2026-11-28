@@ -6,6 +6,7 @@ import OperationsList from '@components/OperationsList'
 import FilterBar from '@components/FilterBar'
 import NoticeBanner from '@components/NoticeBanner'
 import CardDetails from '@components/CardDetails'
+import AddCardForm from '@components/AddCardForm'
 import QuickTransfer from '@components/QuickTransfer'
 import { useActiveCard } from '../hooks/useActiveCard'
 import { useBankData } from '../hooks/useBankData'
@@ -15,12 +16,14 @@ import { LoadingState } from '../shared/types'
 
 function DashboardPage() {
   const [blockError, setBlockError] = useState<string | null>(null)
+  const [addCardNotice, setAddCardNotice] = useState<string | null>(null)
+  const [isAddCardOpen, setIsAddCardOpen] = useState(false)
   const [selectedCardId, setSelectedCardId] = useState<number | null>(null)
   const filter = useSelector((state: RootState) => state.filter.value)
 
   const { cards, operations, isLoading, isError, refresh } = useBankData()
   const [toggleCardBlock] = useToggleCardBlockMutation()
-  const { data: selectedCard } = useGetCardByIdQuery(selectedCardId ?? 0, {
+  const { currentData: selectedCard } = useGetCardByIdQuery(selectedCardId ?? 0, {
     skip: selectedCardId === null,
   })
 
@@ -81,11 +84,39 @@ function DashboardPage() {
         />
       )}
 
+      {addCardNotice && (
+        <NoticeBanner
+          className="notice-banner--page"
+          variant="success"
+          message={addCardNotice}
+          onClose={() => setAddCardNotice(null)}
+        />
+      )}
+
       {hasData && (
         <div>
           <div className="page-header">
             <h2>Мои карты</h2>
+            <button
+              type="button"
+              className="add-card__toggle"
+              onClick={() => setIsAddCardOpen((open) => !open)}
+              aria-expanded={isAddCardOpen}
+            >
+              {isAddCardOpen ? 'Скрыть форму' : 'Добавить карту'}
+            </button>
           </div>
+
+          {isAddCardOpen && (
+            <AddCardForm
+              cards={cards}
+              onClose={() => setIsAddCardOpen(false)}
+              onCreated={(card) => {
+                setIsAddCardOpen(false)
+                setAddCardNotice(`Карта **** ${card.number.slice(-4)} добавлена`)
+              }}
+            />
+          )}
 
           <CardList
             cards={cards}

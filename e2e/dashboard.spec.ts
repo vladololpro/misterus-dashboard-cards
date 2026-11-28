@@ -101,6 +101,108 @@ test('фильтрует историю по доходам и расходам'
   }
 })
 
+test('открывает и закрывает детали операций и карты', async ({ page }) => {
+  await page.goto('/operations')
+
+  const dialog = page.getByRole('dialog', { name: 'Детали операции' })
+  const firstOperation = page.locator('.history-item').first()
+
+  await firstOperation.click()
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Закрыть окно' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await firstOperation.click()
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await firstOperation.click()
+  await expect(dialog).toBeVisible()
+  await page.locator('.modal-overlay').click({ position: { x: 5, y: 5 } })
+  await expect(dialog).toHaveCount(0)
+
+  await page.goto('/')
+
+  const cardDialog = page.getByRole('dialog', { name: 'Информация о карте' })
+  await page
+    .locator('.card-item')
+    .first()
+    .getByRole('button', { name: 'Подробнее' })
+    .click()
+
+  await expect(cardDialog).toBeVisible()
+  await cardDialog.getByRole('button', { name: 'Закрыть окно' }).click()
+  await expect(cardDialog).toHaveCount(0)
+})
+
+test('добавляет только заготовленную карту с автоформатированием номера и срока', async ({ page }) => {
+  await page.goto('/')
+
+  await page.getByRole('button', { name: 'Добавить карту' }).click()
+
+  const numberInput = page.locator('.add-card__input--number')
+  const expiryInput = page.locator('.add-card__input--expiry')
+
+  await numberInput.fill('4207')
+  await expect(numberInput).toHaveValue('4207 ')
+
+  await numberInput.press('Backspace')
+  await expect(numberInput).toHaveValue('420')
+
+  await expiryInput.fill('11')
+  await expect(expiryInput).toHaveValue('11/')
+
+  await expiryInput.press('Backspace')
+  await expect(expiryInput).toHaveValue('1')
+
+  await expiryInput.fill('1129')
+  await expect(expiryInput).toHaveValue('11/29')
+
+  await expiryInput.press('End')
+  await expiryInput.press('Backspace')
+  await expect(expiryInput).toHaveValue('11/2')
+
+  await expiryInput.press('Backspace')
+  await expect(expiryInput).toHaveValue('11')
+
+  await numberInput.fill('1111222233334444')
+  await expiryInput.fill('1129')
+  await page.locator('.add-card__submit').click()
+  await expect(page.locator('.add-card__notice')).toContainText('Такой карты не существует')
+  await expect(page.locator('.card-item')).toHaveCount(3)
+
+  await numberInput.fill('4207987654323456')
+  await expect(numberInput).toHaveValue('4207 9876 5432 3456')
+
+  await expiryInput.fill('01/30')
+  await page.locator('.add-card__submit').click()
+  await expect(page.locator('.add-card__notice')).toContainText('Такой карты не существует')
+
+  await expiryInput.fill('11/29')
+  await expect(page.locator('.add-card__hint')).toContainText('Visa')
+  await page.locator('.add-card__submit').click()
+
+  await expect(page.locator('.notice-banner--success')).toContainText('**** 3456 добавлена')
+  await expect(page.locator('.card-item')).toHaveCount(4)
+  await expect(page.locator('.card-item').filter({ hasText: '**** 3456' })).toBeVisible()
+})
+
+test('переключает валюту диаграмм', async ({ page }) => {
+  await page.goto('/operations')
+
+  await page.getByRole('button', { name: 'Доллары $' }).click()
+  await expect(page.getByText('Нет данных о зачислениях.')).toBeVisible()
+  await expect(page.locator('.chart-legend')).toHaveCount(1)
+  await expect(page.locator('.chart-legend')).toContainText('Развлечения — 12 $')
+
+  await page.getByRole('button', { name: 'Рубли ₽' }).click()
+  await expect(page.locator('.chart-legend')).toHaveCount(2)
+  await expect(page.locator('.chart-legend').first()).toContainText('₽')
+  await expect(page.locator('.chart-legend').first()).not.toContainText('Развлечения')
+  await expect(page.locator('.chart-legend').nth(1)).not.toContainText('Развлечения')
+})
+
 test('показывает страницу 404 для неизвестного маршрута', async ({ page }) => {
   await page.goto('/unknown-page')
 

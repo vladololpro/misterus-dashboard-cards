@@ -29,6 +29,8 @@ export type LoadingState =
 
 export type CardWithStats = Card & { opsCount: number; total: number }
 
+export type CardPayload = Omit<Card, 'id'>
+
 export type NewOperation = Omit<Operation, 'id'>
 
 export interface TransferPayload {

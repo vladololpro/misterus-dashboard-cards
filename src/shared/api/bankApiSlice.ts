@@ -2,7 +2,7 @@ import { createApi } from '@reduxjs/toolkit/query/react'
 import { BaseQueryFn } from '@reduxjs/toolkit/query'
 import { isAxiosError } from 'axios'
 import { apiClient } from './client'
-import { Card, Operation, TransferPayload, TransferResult } from '../types'
+import { Card, CardPayload, Operation, TransferPayload, TransferResult } from '../types'
 import { isCard, isCardArray, isOperation, isOperationArray } from './guards'
 
 interface AxiosQueryArgs {
@@ -101,6 +101,15 @@ export const bankApiSlice = createApi({
       ],
     }),
 
+    createCard: builder.mutation<Card, CardPayload>({
+      query: (payload) => ({
+        url: '/api/cards',
+        method: 'POST',
+        data: payload,
+      }),
+      invalidatesTags: [{ type: 'Card', id: 'LIST' }],
+    }),
+
     toggleCardBlock: builder.mutation<Card, number>({
       query: (cardId) => ({
         url: `/api/cards/${cardId}/toggle-block`,
@@ -128,6 +137,7 @@ export const {
   useGetCardByIdQuery,
   useGetOperationsQuery,
   useGetOperationByIdQuery,
+  useCreateCardMutation,
   useToggleCardBlockMutation,
   useCreateTransferMutation,
 } = bankApiSlice

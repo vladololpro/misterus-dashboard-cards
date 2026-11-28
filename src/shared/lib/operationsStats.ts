@@ -1,5 +1,4 @@
 import { Card, CardWithStats, Operation } from '../types'
-import { USD_TO_RUB } from '../config/constants'
 import { getCardById } from './getCardById'
 import { getMerchantIcon } from './getMerchantIcon'
 
@@ -23,13 +22,11 @@ export interface OperationsStats {
   totalExpense: number
 }
 
-const toRub = (amount: number, currency: string): number =>
-  currency === '$' ? amount * USD_TO_RUB : amount
-
 const buildCategoryStats = (
   cards: Card[],
   operations: Operation[],
-  type: 'income' | 'expense'
+  type: 'income' | 'expense',
+  currency: string
 ): CategoryStat[] => {
   const statsByCategory: Record<string, CategoryStat> = {}
 
@@ -38,17 +35,17 @@ const buildCategoryStats = (
     if (!isExpectedType) return
 
     const card = getCardById(cards, operation.cardId)
-    if (!card) return
+    if (!card || card.currency !== currency) return
 
     const category = getMerchantIcon(operation.title).category
-    const amountInRub = toRub(Math.abs(operation.amount), card.currency)
+    const amount = Math.abs(operation.amount)
 
     if (!statsByCategory[category]) {
       statsByCategory[category] = { category, total: 0 }
     }
 
     const stat = statsByCategory[category]
-    if (stat) stat.total += amountInRub
+    if (stat) stat.total += amount
   })
 
   return Object.values(statsByCategory).filter((category) => category.total > 0)
@@ -57,7 +54,11 @@ const buildCategoryStats = (
 const getCategoryTotal = (categories: CategoryStat[]): number =>
   categories.reduce((sum, category) => sum + category.total, 0)
 
-export function buildOperationsStats(cards: Card[], operations: Operation[]): OperationsStats {
+export function buildOperationsStats(
+  cards: Card[],
+  operations: Operation[],
+  chartCurrency = '₽'
+): OperationsStats {
   const statsByCurrency: Record<string, CurrencyStat> = {}
 
   cards.forEach((card) => {
@@ -96,8 +97,8 @@ export function buildOperationsStats(cards: Card[], operations: Operation[]): Op
     })
     .filter((card) => card.opsCount > 0)
 
-  const incomeChartData = buildCategoryStats(cards, operations, 'income')
-  const expenseChartData = buildCategoryStats(cards, operations, 'expense')
+  const incomeChartData = buildCategoryStats(cards, operations, 'income', chartCurrency)
+  const expenseChartData = buildCategoryStats(cards, operations, 'expense', chartCurrency)
 
   return {
     currencyStats: Object.values(statsByCurrency),

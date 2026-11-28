@@ -169,15 +169,16 @@ npm run build
 │   │   │       └── testStore.ts          helper с настоящим RTK Query store
 │   │   ├── config/
 │   │   │   ├── api.ts                 базовый адрес API
-│   │   │   └── constants.ts           фиксированный курс USD_TO_RUB
+│   │   │   └── demoCard.ts            заготовленная карта для формы добавления
 │   │   ├── lib/
-│   │   │   ├── formatCard.ts          маскирование номера карты
+│   │   │   ├── formatCard.ts          маскирование и автоформатирование номера карты
+│   │   │   ├── formatExpiry.ts        автоформатирование срока действия карты
 │   │   │   ├── formatMoney.ts         форматирование сумм и валюты
 │   │   │   ├── getCardById.ts         поиск карты по ID
 │   │   │   ├── getMerchantIcon.ts     категория, иконка и цвет операции
 │   │   │   ├── operationsStats.ts     статистика и данные диаграмм
 │   │   │   ├── sortOperations.ts      сортировка операций от новых к старым
-│   │   │   └── __tests__/             6 файлов unit-тестов утилит
+│   │   │   └── __tests__/             7 файлов unit-тестов утилит
 │   │   ├── types/
 │   │   │   └── index.ts               доменные типы приложения
 │   │   └── ui/

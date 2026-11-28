@@ -50,11 +50,10 @@ describe('buildOperationsStats', () => {
     ])
   })
 
-  test('builds expense chart data and converts USD to rubles', () => {
+  test('builds ruble expense chart data without dollar operations', () => {
     expect(buildOperationsStats(cards, operations).expenseChartData).toEqual([
       { category: 'Продукты', total: 200 },
       { category: 'Кафе и рестораны', total: 100 },
-      { category: 'Развлечения', total: 900 },
     ])
   })
 
@@ -62,7 +61,7 @@ describe('buildOperationsStats', () => {
     const stats = buildOperationsStats(cards, operations)
 
     expect(stats.totalIncome).toBe(1000)
-    expect(stats.totalExpense).toBe(1200)
+    expect(stats.totalExpense).toBe(300)
   })
 
   test('returns empty stats for empty input', () => {
@@ -85,13 +84,36 @@ describe('buildOperationsStats', () => {
     expect(stats.totalExpense).toBe(0)
   })
 
-  test('keeps currency stats in original currency while charts use rubles', () => {
+  test('does not mix dollar operations into ruble charts', () => {
     const stats = buildOperationsStats(
       [makeCard(1, '$')],
       [makeOperation(1, 1, -25, 'Покупка в Steam')]
     )
 
     expect(stats.currencyStats).toEqual([{ currency: '$', income: 0, expense: 25 }])
-    expect(stats.expenseChartData).toEqual([{ category: 'Развлечения', total: 2250 }])
+    expect(stats.expenseChartData).toEqual([])
+    expect(stats.totalExpense).toBe(0)
+  })
+
+  test('filters charts to dollars without converting amounts', () => {
+    const stats = buildOperationsStats(cards, operations, '$')
+
+    expect(stats.incomeChartData).toEqual([])
+    expect(stats.expenseChartData).toEqual([{ category: 'Развлечения', total: 10 }])
+    expect(stats.totalExpense).toBe(10)
+    expect(stats.currencyStats).toEqual([
+      { currency: '₽', income: 1000, expense: 300 },
+      { currency: '$', income: 0, expense: 10 },
+    ])
+  })
+
+  test('filters charts to rubles', () => {
+    const stats = buildOperationsStats(cards, operations, '₽')
+
+    expect(stats.expenseChartData).toEqual([
+      { category: 'Продукты', total: 200 },
+      { category: 'Кафе и рестораны', total: 100 },
+    ])
+    expect(stats.totalExpense).toBe(300)
   })
 })
