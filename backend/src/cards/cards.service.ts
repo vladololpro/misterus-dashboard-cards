@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { Model } from 'mongoose'
+import { ClientSession, Model } from 'mongoose'
 import { Card, CardDocument } from './card.schema'
 import { CreateCardDto, PatchCardDto, ReplaceCardDto } from './dto/card.dto'
 import { CardRecord, toCard } from '../shared/serialize'
@@ -20,9 +20,11 @@ export class CardsService {
     })
   }
 
-  async findOne(id: number): Promise<CardResponse | null> {
+  async findOne(id: number, session?: ClientSession): Promise<CardResponse | null> {
     return runOperation('получение карты', async () => {
-      const doc = await this.cardModel.findOne({ id }).lean().exec()
+      const query = this.cardModel.findOne({ id })
+      if (session) query.session(session)
+      const doc = await query.lean().exec()
       return doc ? toCard(doc as CardRecord) : null
     })
   }
@@ -39,8 +41,8 @@ export class CardsService {
     return runOperation('замена карты', () => this.applyUpdate(id, dto))
   }
 
-  async update(id: number, dto: PatchCardDto): Promise<CardResponse | null> {
-    return runOperation('изменение карты', () => this.applyUpdate(id, dto))
+  async update(id: number, dto: PatchCardDto, session?: ClientSession): Promise<CardResponse | null> {
+    return runOperation('изменение карты', () => this.applyUpdate(id, dto, session))
   }
 
   async toggleBlock(id: number): Promise<CardResponse | null> {
@@ -51,11 +53,18 @@ export class CardsService {
     })
   }
 
-  private async applyUpdate(id: number, update: ReplaceCardDto | PatchCardDto): Promise<CardResponse | null> {
-    const doc = await this.cardModel
-      .findOneAndUpdate({ id }, { $set: { ...update } }, { new: true, runValidators: true })
-      .lean()
-      .exec()
+  private async applyUpdate(
+    id: number,
+    update: ReplaceCardDto | PatchCardDto,
+    session?: ClientSession,
+  ): Promise<CardResponse | null> {
+    const query = this.cardModel.findOneAndUpdate(
+      { id },
+      { $set: { ...update } },
+      { new: true, runValidators: true },
+    )
+    if (session) query.session(session)
+    const doc = await query.lean().exec()
     return doc ? toCard(doc as CardRecord) : null
   }
 }

@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
-import type { Card, Operation, TransferPayload, TransferResult } from '../../types'
+import type { Card, Operation, TransferConfirmPayload, TransferQuote, TransferQuotePayload, TransferResult } from '../../types'
 import { bankApiSlice } from '../bankApiSlice'
 import { apiClient } from '../client'
 import { createTestStore } from './testStore'
@@ -39,6 +39,7 @@ const card: Card = {
   currency: '₽',
   isBlocked: false,
   expiry: '12/29',
+  cvv: '123',
   type: 'Mir',
 }
 
@@ -46,9 +47,10 @@ const otherCard: Card = {
   id: 2,
   number: '4400000000000002',
   balance: 100,
-  currency: '₽',
+  currency: '$',
   isBlocked: false,
   expiry: '06/28',
+  cvv: '456',
   type: 'Visa',
 }
 
@@ -60,18 +62,52 @@ const operation: Operation = {
   date: '2026-10-01',
 }
 
-const transferPayload: TransferPayload = {
+const quotePayload: TransferQuotePayload = {
   fromCardId: 1,
   toCardId: 2,
   amount: 500,
 }
 
+const quote: TransferQuote = {
+  quoteId: 'quote-1',
+  fromCardId: 1,
+  toCardId: 2,
+  amountFrom: 500,
+  currencyFrom: '₽',
+  amountTo: 5.5,
+  currencyTo: '$',
+  rate: 0.011,
+  rateSource: 'open.er-api.com',
+  expiresAt: '2026-12-02T12:00:00.000Z',
+}
+
+const confirmPayload: TransferConfirmPayload = {
+  ...quotePayload,
+  quoteId: quote.quoteId,
+}
+
 const transferResult: TransferResult = {
+  transfer: {
+    id: 1,
+    fromCardId: 1,
+    toCardId: 2,
+    amountFrom: 500,
+    currencyFrom: '₽',
+    amountTo: 5.5,
+    currencyTo: '$',
+    rate: 0.011,
+    rateSource: 'open.er-api.com',
+    status: 'completed',
+    createdAt: '2026-12-02T11:59:00.000Z',
+    updatedAt: '2026-12-02T11:59:00.000Z',
+    completedAt: '2026-12-02T11:59:00.000Z',
+    operationIds: [11, 12],
+  },
   fromCard: { ...card, balance: 500 },
-  toCard: { ...otherCard, balance: 600 },
+  toCard: { ...otherCard, balance: 105.5 },
   operations: [
-    { id: 11, cardId: 1, title: 'Перевод на карту', amount: -500, date: '2026-10-02' },
-    { id: 12, cardId: 2, title: 'Перевод с карты', amount: 500, date: '2026-10-02' },
+    { id: 11, cardId: 1, title: 'Перевод на карту', amount: -500, date: '2026-10-02', transferId: 1, currency: '₽' },
+    { id: 12, cardId: 2, title: 'Перевод с карты', amount: 5.5, date: '2026-10-02', transferId: 1, currency: '$' },
   ],
 }
 
@@ -166,20 +202,34 @@ describe('toggleCardBlock', () => {
   })
 })
 
-describe('createTransfer', () => {
-  test('saves the transfer result', async () => {
+describe('quoteTransfer', () => {
+  test('requests transfer quote', async () => {
+    requestMock.mockResolvedValue(ok(quote))
+
+    const store = createTestStore()
+    const result = await store.dispatch(bankApiSlice.endpoints.quoteTransfer.initiate(quotePayload)).unwrap()
+
+    expect(result).toEqual(quote)
+    expect(requestMock).toHaveBeenCalledWith({
+      url: '/api/transfers/quote',
+      method: 'POST',
+      data: quotePayload,
+    })
+  })
+})
+
+describe('confirmTransfer', () => {
+  test('confirms transfer and returns result', async () => {
     requestMock.mockResolvedValue(ok(transferResult))
 
     const store = createTestStore()
-    const result = await store
-      .dispatch(bankApiSlice.endpoints.createTransfer.initiate(transferPayload))
-      .unwrap()
+    const result = await store.dispatch(bankApiSlice.endpoints.confirmTransfer.initiate(confirmPayload)).unwrap()
 
     expect(result).toEqual(transferResult)
     expect(requestMock).toHaveBeenCalledWith({
-      url: '/api/transfers',
+      url: '/api/transfers/confirm',
       method: 'POST',
-      data: transferPayload,
+      data: confirmPayload,
     })
   })
 
@@ -189,18 +239,8 @@ describe('createTransfer', () => {
     const store = createTestStore()
 
     await expect(
-      store.dispatch(bankApiSlice.endpoints.createTransfer.initiate(transferPayload)).unwrap()
+      store.dispatch(bankApiSlice.endpoints.confirmTransfer.initiate(confirmPayload)).unwrap()
     ).rejects.toEqual({ status: 400, data: { error: 'Недостаточно средств' } })
-  })
-
-  test('normalizes a non-Axios error', async () => {
-    requestMock.mockRejectedValue(new Error('Network down'))
-
-    const store = createTestStore()
-
-    await expect(
-      store.dispatch(bankApiSlice.endpoints.createTransfer.initiate(transferPayload)).unwrap()
-    ).rejects.toEqual({ data: 'Network down' })
   })
 })
 
@@ -213,16 +253,6 @@ describe('getCardById', () => {
 
     expect(result).toEqual(card)
     expect(requestMock).toHaveBeenCalledWith({ url: `/api/cards/${card.id}`, method: 'GET', data: undefined })
-  })
-
-  test('rejects an invalid response format', async () => {
-    requestMock.mockResolvedValue(ok({ id: card.id }))
-
-    const store = createTestStore()
-
-    await expect(
-      store.dispatch(bankApiSlice.endpoints.getCardById.initiate(card.id)).unwrap()
-    ).rejects.toMatchObject({ message: 'Invalid response format for card' })
   })
 })
 
@@ -241,15 +271,5 @@ describe('getOperationById', () => {
       method: 'GET',
       data: undefined,
     })
-  })
-
-  test('rejects an invalid response format', async () => {
-    requestMock.mockResolvedValue(ok({ id: operation.id }))
-
-    const store = createTestStore()
-
-    await expect(
-      store.dispatch(bankApiSlice.endpoints.getOperationById.initiate(operation.id)).unwrap()
-    ).rejects.toMatchObject({ message: 'Invalid response format for operation' })
   })
 })

@@ -16,6 +16,7 @@ export const isCardArray = (data: unknown): data is Card[] => {
     'currency' in item && typeof item.currency === 'string' &&
     'isBlocked' in item && typeof item.isBlocked === 'boolean' &&
     'expiry' in item && typeof item.expiry === 'string' &&
+    'cvv' in item && typeof item.cvv === 'string' &&
     'type' in item && typeof item.type === 'string' && ['Mir', 'Visa', 'MasterCard'].includes(item.type)
   )
 }

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, ChangeEvent, FormEvent } from 'react'
 import { useLocalStorage } from '../hooks/useLocalStorage'
-import { useCreateTransferMutation } from '../shared/api/bankApiSlice'
+import { useConfirmTransferMutation, useQuoteTransferMutation } from '../shared/api/bankApiSlice'
 import { getApiErrorMessage } from '../shared/api/errors'
 import { formatCardNumber } from '../shared/lib/formatCard'
 import { formatMoney } from '../shared/lib/formatMoney'
-import { Card, NewOperation } from '../shared/types'
+import { Card, TransferQuote } from '../shared/types'
 import NoticeBanner from './NoticeBanner'
 
 interface QuickTransferProps {
@@ -14,15 +14,42 @@ interface QuickTransferProps {
 
 type TransferState =
   | { status: 'idle' }
-  | { status: 'submitting' }
+  | { status: 'quoting' }
+  | { status: 'confirming' }
   | { status: 'success'; message: string }
   | { status: 'error'; message: string }
+
+const formatRate = (quote: TransferQuote): string => {
+  const from = quote.currencyFrom
+  const to = quote.currencyTo
+  const isRubToUsd = (from === '₽' || from === 'RUB') && (to === '$' || to === 'USD')
+  const isUsdToRub = (from === '$' || from === 'USD') && (to === '₽' || to === 'RUB')
+
+  let left = `1 ${from}`
+  let rightValue = quote.rate
+  let rightCurrency = to
+
+  if (isRubToUsd) {
+    left = '1 $'
+    rightValue = quote.rate > 0 ? 1 / quote.rate : 0
+    rightCurrency = '₽'
+  } else if (isUsdToRub) {
+    left = '1 $'
+    rightValue = quote.rate
+    rightCurrency = '₽'
+  }
+
+  const rate = rightValue.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return `${left} = ${rate} ${rightCurrency}`
+}
 
 function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
   const [amount, setAmount] = useLocalStorage<string>('last_transfer_amount', '')
   const [targetCardId, setTargetCardId] = useLocalStorage<number | null>('last_transfer_target', null)
+  const [quote, setQuote] = useState<TransferQuote | null>(null)
   const [transferState, setTransferState] = useState<TransferState>({ status: 'idle' })
-  const [createTransfer] = useCreateTransferMutation()
+  const [quoteTransfer] = useQuoteTransferMutation()
+  const [confirmTransfer] = useConfirmTransferMutation()
 
   const activeCard = cards.find((card) => card.id === activeCardId)
 
@@ -31,10 +58,9 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
       cards.filter(
         (card) =>
           card.id !== activeCardId &&
-          card.currency === activeCard?.currency &&
           !card.isBlocked
       ),
-    [cards, activeCardId, activeCard?.currency]
+    [cards, activeCardId]
   )
 
   const targetCard = availableTargets.find((card) => card.id === targetCardId)
@@ -64,20 +90,30 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
   }, [transferState])
 
   const resetStatus = () => {
-    if (transferState.status !== 'submitting') {
+    if (transferState.status !== 'quoting' && transferState.status !== 'confirming') {
       setTransferState({ status: 'idle' })
     }
   }
 
   const handleAmountChange = (e: ChangeEvent<HTMLInputElement>) => {
     setAmount(e.target.value)
+    setQuote(null)
     resetStatus()
   }
 
   const handleTargetChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value
     setTargetCardId(value ? Number(value) : null)
+    setQuote(null)
     resetStatus()
+  }
+
+  const parseAmount = (): number | null => {
+    const normalizedAmount = amount.replace(',', '.').trim()
+    const numericAmount = Number(normalizedAmount)
+    if (!normalizedAmount || !Number.isFinite(numericAmount) || numericAmount <= 0) return null
+    const rounded = Math.round(numericAmount * 100) / 100
+    return rounded > 0 ? rounded : null
   }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -98,17 +134,8 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
       return
     }
 
-    const normalizedAmount = amount.replace(',', '.').trim()
-    const numericAmount = Number(normalizedAmount)
-
-    if (!normalizedAmount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
-      setTransferState({ status: 'error', message: 'Введите корректную сумму больше нуля' })
-      return
-    }
-
-    const transferAmount = Math.round(numericAmount * 100) / 100
-
-    if (transferAmount <= 0) {
+    const transferAmount = parseAmount()
+    if (transferAmount === null) {
       setTransferState({ status: 'error', message: 'Введите корректную сумму больше нуля' })
       return
     }
@@ -118,46 +145,77 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
       return
     }
 
-    const outgoingOperation: NewOperation = {
-      cardId: activeCard.id,
-      title: `Перевод на карту ${formatCardNumber(targetCard.number)}`,
-      amount: -transferAmount,
-      date: new Date().toISOString().slice(0, 10),
+    if (
+      quote &&
+      quote.fromCardId === activeCard.id &&
+      quote.toCardId === targetCard.id &&
+      quote.amountFrom === transferAmount
+    ) {
+      return
     }
 
-    setTransferState({ status: 'submitting' })
-
+    setTransferState({ status: 'quoting' })
     try {
-      await createTransfer({
+      const nextQuote = await quoteTransfer({
         fromCardId: activeCard.id,
         toCardId: targetCard.id,
         amount: transferAmount,
       }).unwrap()
+      setQuote(nextQuote)
+      setTransferState({ status: 'idle' })
+    } catch (error: unknown) {
+      setQuote(null)
+      setTransferState({
+        status: 'error',
+        message: getApiErrorMessage(error, 'Не удалось рассчитать перевод'),
+      })
+    }
+  }
 
+  const handleConfirm = async () => {
+    if (!activeCard || !targetCard || !quote) return
+    setTransferState({ status: 'confirming' })
+    try {
+      const result = await confirmTransfer({
+        fromCardId: quote.fromCardId,
+        toCardId: quote.toCardId,
+        amount: quote.amountFrom,
+        quoteId: quote.quoteId,
+      }).unwrap()
       setAmount('')
+      setQuote(null)
       setTransferState({
         status: 'success',
-        message: `${outgoingOperation.title} на сумму ${formatMoney(Math.abs(outgoingOperation.amount), activeCard.currency)} выполнен`,
+        message: `Перевод ${formatMoney(result.transfer.amountFrom, result.transfer.currencyFrom)} → ${formatMoney(result.transfer.amountTo, result.transfer.currencyTo)} выполнен`,
       })
     } catch (error: unknown) {
       setTransferState({
         status: 'error',
-        message: getApiErrorMessage(error, 'Не удалось выполнить перевод'),
+        message: getApiErrorMessage(error, 'Не удалось подтвердить перевод'),
       })
     }
   }
 
   if (!activeCard) return null
 
-  const isSubmitting = transferState.status === 'submitting'
+  const isBusy = transferState.status === 'quoting' || transferState.status === 'confirming'
   const canTransfer = availableTargets.length > 0 && !activeCard.isBlocked
+  const parsedAmount = parseAmount()
+  const hasActiveQuote = Boolean(
+    quote &&
+    targetCard &&
+    parsedAmount !== null &&
+    quote.fromCardId === activeCard.id &&
+    quote.toCardId === targetCard.id &&
+    quote.amountFrom === parsedAmount,
+  )
 
   return (
     <form className="quick-transfer" onSubmit={handleSubmit}>
       <div className="quick-transfer__header">
         <div>
           <h3 className="quick-transfer__title">Быстрый перевод</h3>
-          <p className="quick-transfer__subtitle">Между своими картами в одной валюте</p>
+          <p className="quick-transfer__subtitle">Между своими картами, с подтверждением и конвертацией валют</p>
         </div>
         <div className="quick-transfer__balance">
           <span className="quick-transfer__balance-label">Доступно</span>
@@ -176,7 +234,7 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
         <label className="quick-transfer__field">
           <span className="quick-transfer__label">Карта получателя</span>
           {availableTargets.length === 0 ? (
-            <span className="quick-transfer__empty">Нет доступных карт в той же валюте</span>
+            <span className="quick-transfer__empty">Нет доступных карт для перевода</span>
           ) : (
             <>
               <div className="quick-transfer__select-wrap">
@@ -184,7 +242,7 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
                   className="quick-transfer__select"
                   value={targetCardId ?? ''}
                   onChange={handleTargetChange}
-                  disabled={isSubmitting}
+                  disabled={isBusy}
                 >
                   <option value="" disabled>Выберите карту</option>
                   {availableTargets.map((card) => (
@@ -212,7 +270,7 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
             value={amount}
             onChange={handleAmountChange}
             placeholder={`Например, 1500 ${activeCard.currency}`}
-            disabled={isSubmitting || !canTransfer}
+            disabled={isBusy || !canTransfer}
           />
           <span className="quick-transfer__hint">Можно указать копейки: 1500,50</span>
         </label>
@@ -237,15 +295,32 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
         />
       )}
 
-      <div className="quick-transfer__actions">
-        <button
-          type="submit"
-          className="quick-transfer__submit"
-          disabled={isSubmitting || !canTransfer}
-        >
-          {isSubmitting ? 'Переводим...' : 'Перевести'}
-        </button>
-      </div>
+      {hasActiveQuote && quote && transferState.status !== 'success' && (
+        <div className="quick-transfer__confirm" role="dialog" aria-label="Подтверждение перевода">
+          <div className="quick-transfer__confirm-title">Подтвердите перевод</div>
+          <div className="quick-transfer__confirm-row"><span>Спишется</span><strong>{formatMoney(quote.amountFrom, quote.currencyFrom)}</strong></div>
+          <div className="quick-transfer__confirm-row"><span>Зачислится</span><strong>{formatMoney(quote.amountTo, quote.currencyTo)}</strong></div>
+          <div className="quick-transfer__confirm-row"><span>Курс</span><strong>{formatRate(quote)}</strong></div>
+          <div className="quick-transfer__actions">
+            <button type="button" className="quick-transfer__cancel" onClick={() => setQuote(null)} disabled={isBusy}>Отмена</button>
+            <button type="button" className="quick-transfer__submit" onClick={handleConfirm} disabled={isBusy}>
+              {transferState.status === 'confirming' ? 'Подтверждаем...' : 'Подтвердить перевод'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!hasActiveQuote && (
+        <div className="quick-transfer__actions">
+          <button
+            type="submit"
+            className="quick-transfer__submit"
+            disabled={isBusy || !canTransfer}
+          >
+            {transferState.status === 'quoting' ? 'Рассчитываем...' : 'Рассчитать перевод'}
+          </button>
+        </div>
+      )}
     </form>
   )
 }

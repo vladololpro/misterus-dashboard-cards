@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { Model } from 'mongoose'
+import { ClientSession, Model } from 'mongoose'
 import { Operation, OperationDocument } from './operation.schema'
 import { CreateOperationDto, PatchOperationDto, ReplaceOperationDto } from './dto/operation.dto'
 import { OperationRecord, toOperation } from '../shared/serialize'
@@ -27,10 +27,17 @@ export class OperationsService {
     })
   }
 
-  async create(dto: CreateOperationDto): Promise<OperationResponse> {
+  async create(dto: CreateOperationDto, session?: ClientSession): Promise<OperationResponse> {
     return runOperation('создание операции', async () => {
-      const last = await this.operationModel.findOne().sort({ id: -1 }).lean().exec()
-      const doc = await this.operationModel.create({ id: last ? last.id + 1 : 1, ...dto })
+      const lastQuery = this.operationModel.findOne().sort({ id: -1 })
+      if (session) lastQuery.session(session)
+      const last = await lastQuery.lean().exec()
+      const payload = { id: last ? last.id + 1 : 1, ...dto }
+      if (session) {
+        const [doc] = await this.operationModel.create([payload], { session })
+        return toOperation(doc.toObject() as OperationRecord)
+      }
+      const doc = await this.operationModel.create(payload)
       return toOperation(doc.toObject() as OperationRecord)
     })
   }

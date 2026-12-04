@@ -6,5 +6,6 @@ export const DEMO_CARD: CardPayload = {
   currency: '$',
   isBlocked: false,
   expiry: '11/29',
+  cvv: '321',
   type: 'Visa',
 }

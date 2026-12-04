@@ -9,6 +9,7 @@ const cards: Card[] = [
     currency: '₽',
     isBlocked: false,
     expiry: '12/29',
+    cvv: '123',
     type: 'Mir',
   },
   {
@@ -18,6 +19,7 @@ const cards: Card[] = [
     currency: '$',
     isBlocked: true,
     expiry: '06/28',
+    cvv: '456',
     type: 'Visa',
   },
 ]

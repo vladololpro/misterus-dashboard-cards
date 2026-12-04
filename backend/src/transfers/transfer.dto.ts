@@ -1,6 +1,6 @@
-import { IsInt, IsNumber, Min } from 'class-validator'
+import { IsInt, IsNotEmpty, IsNumber, IsString, Min } from 'class-validator'
 
-export class TransferDto {
+export class QuoteTransferDto {
   @IsInt({ message: 'Укажите id карты-источника целым числом' })
   fromCardId!: number
 
@@ -11,3 +11,12 @@ export class TransferDto {
   @Min(0.01, { message: 'Укажите сумму перевода больше нуля' })
   amount!: number
 }
+
+export class ConfirmTransferDto extends QuoteTransferDto {
+  @IsString({ message: 'Укажите quoteId строкой' })
+  @IsNotEmpty({ message: 'Укажите quoteId' })
+  quoteId!: string
+}
+
+// Backward-compatible alias for older clients/tests
+export class TransferDto extends QuoteTransferDto {}

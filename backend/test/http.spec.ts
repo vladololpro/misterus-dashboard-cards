@@ -7,6 +7,7 @@ const cardPayload = {
   currency: '₽',
   isBlocked: false,
   expiry: '01/30',
+  cvv: '999',
   type: 'Mir',
 }
 
@@ -41,6 +42,7 @@ describe('ЛР9 API', () => {
           currency: '₽',
           isBlocked: false,
           expiry: '12/28',
+          cvv: '123',
           type: 'Mir',
         }),
       ]),
@@ -96,6 +98,7 @@ describe('ЛР9 API', () => {
       currency: '$',
       isBlocked: true,
       expiry: '02/31',
+      cvv: '555',
       type: 'Visa',
     }
 

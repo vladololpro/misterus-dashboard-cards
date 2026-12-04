@@ -10,6 +10,7 @@ export const toCard = (record: CardRecord): Card => ({
   currency: record.currency,
   isBlocked: record.isBlocked,
   expiry: record.expiry,
+  cvv: record.cvv,
   type: record.type,
 })
 
@@ -20,4 +21,6 @@ export const toOperation = (record: OperationRecord): Operation => ({
   amount: record.amount,
   date: record.date,
   ...(record.createdAt ? { createdAt: record.createdAt } : {}),
+  ...(record.transferId !== undefined ? { transferId: record.transferId } : {}),
+  ...(record.currency ? { currency: record.currency } : {}),
 })

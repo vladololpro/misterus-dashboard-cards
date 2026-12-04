@@ -32,6 +32,12 @@ export class Operation {
 
   @Prop({ required: false })
   createdAt?: string
+
+  @Prop({ required: false })
+  transferId?: number
+
+  @Prop({ required: false })
+  currency?: string
 }
 
 export const OperationSchema = SchemaFactory.createForClass(Operation)

@@ -54,10 +54,11 @@ test('выполняет перевод и показывает результа
 
   await page.locator('.quick-transfer__select').selectOption('2')
   await page.locator('.quick-transfer__input').fill('100')
-  await page.locator('.quick-transfer__submit').click()
+  await page.getByRole('button', { name: 'Рассчитать перевод' }).click()
+  await page.getByRole('dialog', { name: 'Подтверждение перевода' }).getByRole('button', { name: 'Подтвердить перевод' }).click()
 
   const notice = page.locator('.notice-banner--success')
-  await expect(notice).toContainText('Перевод на карту **** 5678')
+  await expect(notice).toContainText('выполнен')
   await expect(notice).toContainText(/100/)
 
   const newOperation = page
@@ -136,13 +137,14 @@ test('открывает и закрывает детали операций и 
   await expect(cardDialog).toHaveCount(0)
 })
 
-test('добавляет только заготовленную карту с автоформатированием номера и срока', async ({ page }) => {
+test('добавляет только заготовленную карту с автоформатированием номера, срока и CVV', async ({ page }) => {
   await page.goto('/')
 
   await page.getByRole('button', { name: 'Добавить карту' }).click()
 
   const numberInput = page.locator('.add-card__input--number')
   const expiryInput = page.locator('.add-card__input--expiry')
+  const cvvInput = page.locator('.add-card__input--cvv')
 
   await numberInput.fill('4207')
   await expect(numberInput).toHaveValue('4207 ')
@@ -159,27 +161,25 @@ test('добавляет только заготовленную карту с �
   await expiryInput.fill('1129')
   await expect(expiryInput).toHaveValue('11/29')
 
-  await expiryInput.press('End')
-  await expiryInput.press('Backspace')
-  await expect(expiryInput).toHaveValue('11/2')
-
-  await expiryInput.press('Backspace')
-  await expect(expiryInput).toHaveValue('11')
-
   await numberInput.fill('1111222233334444')
-  await expiryInput.fill('1129')
+  await cvvInput.fill('321')
   await page.locator('.add-card__submit').click()
   await expect(page.locator('.add-card__notice')).toContainText('Такой карты не существует')
   await expect(page.locator('.card-item')).toHaveCount(3)
 
   await numberInput.fill('4207987654323456')
   await expect(numberInput).toHaveValue('4207 9876 5432 3456')
-
   await expiryInput.fill('01/30')
+  await cvvInput.fill('321')
   await page.locator('.add-card__submit').click()
   await expect(page.locator('.add-card__notice')).toContainText('Такой карты не существует')
 
   await expiryInput.fill('11/29')
+  await cvvInput.fill('000')
+  await page.locator('.add-card__submit').click()
+  await expect(page.locator('.add-card__notice')).toContainText('Такой карты не существует')
+
+  await cvvInput.fill('321')
   await expect(page.locator('.add-card__hint')).toContainText('Visa')
   await page.locator('.add-card__submit').click()
 

@@ -11,8 +11,10 @@ export interface TestContext {
 
 export const createTestApp = async (): Promise<TestContext> => {
   process.env.MONGOMS_START_TIMEOUT ??= '120000'
-  const { MongoMemoryServer } = await import('mongodb-memory-server')
-  const mongo = await MongoMemoryServer.create()
+  const { MongoMemoryReplSet } = await import('mongodb-memory-server')
+  const mongo = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger' },
+  })
   process.env.MONGODB_URI = mongo.getUri('test')
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile()
@@ -24,7 +26,7 @@ export const createTestApp = async (): Promise<TestContext> => {
     app,
     close: async () => {
       await app.close()
-      await mongo.stop()
+      await mongo.stop({ doCleanup: true, force: false })
     },
   }
 }

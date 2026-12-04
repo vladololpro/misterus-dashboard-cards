@@ -30,13 +30,16 @@ type AddCardState =
 function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
   const [number, setNumber] = useState('')
   const [expiry, setExpiry] = useState('')
+  const [cvv, setCvv] = useState('')
   const [state, setState] = useState<AddCardState>({ status: 'idle' })
   const [createCard] = useCreateCardMutation()
 
   const normalizedNumber = normalizeCardNumber(number)
+  const normalizedCvv = cvv.replace(/\D/g, '').slice(0, 3)
   const isKnownCard =
     normalizedNumber === normalizeCardNumber(DEMO_CARD.number) &&
-    normalizeExpiry(expiry) === normalizeExpiry(DEMO_CARD.expiry)
+    normalizeExpiry(expiry) === normalizeExpiry(DEMO_CARD.expiry) &&
+    normalizedCvv === DEMO_CARD.cvv
 
   const resetError = () => {
     if (state.status !== 'submitting') setState({ status: 'idle' })
@@ -140,6 +143,20 @@ function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
             placeholder="11/29"
             inputMode="numeric"
             autoComplete="off"
+            disabled={isSubmitting}
+          />
+        </label>
+
+        <label className="add-card__field">
+          <span className="add-card__label">CVV</span>
+          <input
+            className="add-card__input add-card__input--cvv"
+            value={cvv}
+            onChange={(event) => { setCvv(event.target.value.replace(/\D/g, '').slice(0, 3)); resetError() }}
+            placeholder="321"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={3}
             disabled={isSubmitting}
           />
         </label>

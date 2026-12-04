@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsNotEmpty, IsNumber, IsString, Min, ValidateIf } from 'class-validator'
+import { IsBoolean, IsIn, IsNotEmpty, IsNumber, IsString, Matches, Min, ValidateIf } from 'class-validator'
 
 export class CreateCardDto {
   @IsString({ message: 'Укажите номер карты строкой' })
@@ -19,6 +19,10 @@ export class CreateCardDto {
   @IsString({ message: 'Укажите срок действия строкой' })
   @IsNotEmpty({ message: 'Укажите срок действия карты' })
   expiry!: string
+
+  @IsString({ message: 'Укажите CVV строкой' })
+  @Matches(/^\d{3}$/, { message: 'CVV должен содержать 3 цифры' })
+  cvv!: string
 
   @IsIn(['Mir', 'Visa', 'MasterCard'], { message: 'Тип карты должен быть Mir, Visa или MasterCard' })
   type!: 'Mir' | 'Visa' | 'MasterCard'
@@ -50,6 +54,11 @@ export class PatchCardDto {
   @IsString({ message: 'Укажите срок действия строкой' })
   @IsNotEmpty({ message: 'Укажите срок действия карты' })
   expiry?: string
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString({ message: 'Укажите CVV строкой' })
+  @Matches(/^\d{3}$/, { message: 'CVV должен содержать 3 цифры' })
+  cvv?: string
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsIn(['Mir', 'Visa', 'MasterCard'], { message: 'Тип карты должен быть Mir, Visa или MasterCard' })

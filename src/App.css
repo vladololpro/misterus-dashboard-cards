@@ -821,7 +821,9 @@
   color: #fff;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  justify-content: space-between;
+  min-height: 220px;
+  box-sizing: border-box;
   transition: all 0.3s ease;
 }
 
@@ -870,6 +872,17 @@
   font-size: 1rem;
   font-weight: 600;
 }
+
+.card-flip { perspective: 1000px; cursor: pointer; max-width: 360px; margin: 0 auto; }
+.card-flip:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 20px; }
+.card-flip__inner { position: relative; width: 100%; height: 220px; transform-style: preserve-3d; transition: transform 0.5s ease; }
+.card-flip__inner--flipped { transform: rotateY(180deg); }
+.card-flip__face { position: absolute; inset: 0; backface-visibility: hidden; margin: 0; max-width: none; height: 220px; min-height: 220px; }
+.card-flip__face--back { transform: rotateY(180deg); justify-content: flex-start; gap: 16px; padding-top: 20px; }
+.card-visual__stripe { height: 44px; background: rgba(0,0,0,0.35); margin: 0 -24px; }
+.card-visual__cvv-row { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 4px; }
+.card-visual__cvv { background: rgba(255,255,255,0.92); color: #111827; font-weight: 700; letter-spacing: 2px; padding: 8px 14px; border-radius: 8px; min-width: 64px; text-align: center; }
+.card-flip__hint { margin-top: 12px; text-align: center; font-size: 13px; color: var(--muted); }
 
 .card-visual--mir {
   background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
@@ -1406,4 +1419,37 @@
 @keyframes slideUp {
   from { transform: translateY(20px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
+}
+.quick-transfer__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: #f7fbf7;
+  border: 1px solid #cfe3d0;
+  border-radius: 12px;
+}
+
+.quick-transfer__confirm-title {
+  font-weight: 700;
+  color: #2E7D32;
+}
+
+.quick-transfer__confirm-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+
+.quick-transfer__cancel {
+  min-width: 120px;
+  padding: 13px 20px;
+  color: #2c2d2e;
+  font: inherit;
+  font-weight: 700;
+  background: #fff;
+  border: 1px solid #dcdfe3;
+  border-radius: 10px;
+  cursor: pointer;
 }

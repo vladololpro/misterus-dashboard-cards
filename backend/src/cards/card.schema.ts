@@ -33,6 +33,9 @@ export class Card {
   @Prop({ required: true })
   expiry!: string
 
+  @Prop({ required: true })
+  cvv!: string
+
   @Prop({ required: true, enum: ['Mir', 'Visa', 'MasterCard'] })
   type!: 'Mir' | 'Visa' | 'MasterCard'
 }

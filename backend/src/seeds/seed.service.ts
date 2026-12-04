@@ -5,9 +5,9 @@ import { Card, CardDocument } from '../cards/card.schema'
 import { Operation, OperationDocument } from '../operations/operation.schema'
 
 const seedCards: Card[] = [
-  { id: 1, number: '2202 1234 5678 1234', balance: 12500, currency: '₽', isBlocked: false, expiry: '12/28', type: 'Mir' },
-  { id: 2, number: '5469 8765 4321 5678', balance: 3200, currency: '₽', isBlocked: false, expiry: '05/27', type: 'MasterCard' },
-  { id: 3, number: '4276 9876 5432 9012', balance: 870, currency: '$', isBlocked: true, expiry: '09/26', type: 'Visa' },
+  { id: 1, number: '2202 1234 5678 1234', balance: 12500, currency: '₽', isBlocked: false, expiry: '12/28', cvv: '123', type: 'Mir' },
+  { id: 2, number: '5469 8765 4321 5678', balance: 3200, currency: '₽', isBlocked: false, expiry: '05/27', cvv: '456', type: 'MasterCard' },
+  { id: 3, number: '4276 9876 5432 9012', balance: 870, currency: '$', isBlocked: true, expiry: '09/26', cvv: '789', type: 'Visa' },
 ]
 
 const seedOperations: Operation[] = [
@@ -17,6 +17,15 @@ const seedOperations: Operation[] = [
   { id: 4, cardId: 3, title: 'Steam', amount: -12, date: '2026-10-11', createdAt: '2026-10-11T18:45:00Z' },
   { id: 5, cardId: 1, title: 'Перевод от Руслана', amount: 1500, date: '2026-10-14', createdAt: '2026-10-14T10:20:00Z' },
 ]
+
+const legacyCvvById: Record<number, string> = {
+  1: '123',
+  2: '456',
+  3: '789',
+  4: '321',
+}
+
+const cvvForCard = (id: number): string => legacyCvvById[id] ?? String(((id * 37) % 900) + 100)
 
 @Injectable()
 export class SeedService implements OnModuleInit {
@@ -32,6 +41,21 @@ export class SeedService implements OnModuleInit {
     ])
 
     if (cardsCount === 0) await this.cardModel.insertMany(seedCards)
+    else await this.migrateMissingCvv()
     if (operationsCount === 0) await this.operationModel.insertMany(seedOperations)
+  }
+
+  private async migrateMissingCvv(): Promise<void> {
+    const legacyCards = await this.cardModel
+      .find({ $or: [{ cvv: { $exists: false } }, { cvv: null }, { cvv: '' }] })
+      .select('id')
+      .lean()
+      .exec()
+
+    for (const card of legacyCards) {
+      await this.cardModel
+        .updateOne({ id: card.id }, { $set: { cvv: cvvForCard(Number(card.id)) } })
+        .exec()
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsNumber, IsString, ValidateIf } from 'class-validator'
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateIf } from 'class-validator'
 
 export class CreateOperationDto {
   @IsInt({ message: 'Укажите id карты целым числом' })
@@ -18,6 +18,15 @@ export class CreateOperationDto {
   @IsString({ message: 'Укажите время создания строкой' })
   @IsNotEmpty({ message: 'Укажите время создания операции' })
   createdAt!: string
+
+  @IsOptional()
+  @IsInt({ message: 'Укажите id перевода целым числом' })
+  transferId?: number
+
+  @IsOptional()
+  @IsString({ message: 'Укажите валюту операции строкой' })
+  @IsNotEmpty({ message: 'Укажите валюту операции' })
+  currency?: string
 }
 
 export class ReplaceOperationDto extends CreateOperationDto {}
@@ -45,4 +54,13 @@ export class PatchOperationDto {
   @IsString({ message: 'Укажите время создания строкой' })
   @IsNotEmpty({ message: 'Укажите время создания операции' })
   createdAt?: string
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt({ message: 'Укажите id перевода целым числом' })
+  transferId?: number
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString({ message: 'Укажите валюту операции строкой' })
+  @IsNotEmpty({ message: 'Укажите валюту операции' })
+  currency?: string
 }

@@ -8,6 +8,7 @@ const validCard: Card = {
   currency: '₽',
   isBlocked: false,
   expiry: '12/29',
+  cvv: '123',
   type: 'Mir',
 }
 
