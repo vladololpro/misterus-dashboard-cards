@@ -1,4 +1,4 @@
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateIf } from 'class-validator'
+import { IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, ValidateIf } from 'class-validator'
 
 export class CreateOperationDto {
   @IsInt({ message: 'Укажите id карты целым числом' })
@@ -12,11 +12,10 @@ export class CreateOperationDto {
   amount!: number
 
   @IsString({ message: 'Укажите дату операции строкой' })
-  @IsNotEmpty({ message: 'Укажите дату операции' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Дата операции должна быть в формате ГГГГ-ММ-ДД' })
   date!: string
 
-  @IsString({ message: 'Укажите время создания строкой' })
-  @IsNotEmpty({ message: 'Укажите время создания операции' })
+  @IsDateString({}, { message: 'Время создания должно быть корректной датой ISO' })
   createdAt!: string
 
   @IsOptional()

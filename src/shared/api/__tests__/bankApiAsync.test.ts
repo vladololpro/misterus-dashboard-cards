@@ -200,6 +200,18 @@ describe('toggleCardBlock', () => {
       store.dispatch(bankApiSlice.endpoints.toggleCardBlock.initiate(card.id)).unwrap()
     ).rejects.toEqual({ status: 404, data: 'Card not found' })
   })
+
+  test('rejects an invalid response format', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    requestMock.mockResolvedValue(ok({ card }))
+
+    const store = createTestStore()
+
+    await expect(
+      store.dispatch(bankApiSlice.endpoints.toggleCardBlock.initiate(card.id)).unwrap()
+    ).rejects.toMatchObject({ message: 'Invalid response format for updated card' })
+    expect(consoleErrorSpy).toHaveBeenCalled()
+  })
 })
 
 describe('quoteTransfer', () => {
@@ -215,6 +227,18 @@ describe('quoteTransfer', () => {
       method: 'POST',
       data: quotePayload,
     })
+  })
+
+  test('rejects an invalid quote response', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    requestMock.mockResolvedValue(ok({ ...quote, amountTo: '5.5' }))
+
+    const store = createTestStore()
+
+    await expect(
+      store.dispatch(bankApiSlice.endpoints.quoteTransfer.initiate(quotePayload)).unwrap()
+    ).rejects.toMatchObject({ message: 'Invalid response format for transfer quote' })
+    expect(consoleErrorSpy).toHaveBeenCalled()
   })
 })
 
@@ -241,6 +265,18 @@ describe('confirmTransfer', () => {
     await expect(
       store.dispatch(bankApiSlice.endpoints.confirmTransfer.initiate(confirmPayload)).unwrap()
     ).rejects.toEqual({ status: 400, data: { error: 'Недостаточно средств' } })
+  })
+
+  test('rejects an invalid transfer result', async () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    requestMock.mockResolvedValue(ok({ ...transferResult, transfer: null }))
+
+    const store = createTestStore()
+
+    await expect(
+      store.dispatch(bankApiSlice.endpoints.confirmTransfer.initiate(confirmPayload)).unwrap()
+    ).rejects.toMatchObject({ message: 'Invalid response format for transfer result' })
+    expect(consoleErrorSpy).toHaveBeenCalled()
   })
 })
 

@@ -18,7 +18,7 @@ test('400 explains what to fix', async ({ request }) => {
 
   const body = await response.json()
   expect(body.error).toContain('Исправьте:')
-  expect(body.error).toContain('Укажите номер карты')
+  expect(body.error).toContain('Номер карты должен содержать 16 цифр')
   expect(body.error).toContain('Баланс должен быть числом')
 })
 

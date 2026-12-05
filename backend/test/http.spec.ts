@@ -176,7 +176,7 @@ describe('ЛР9 API', () => {
 
     expect(response.body).toEqual({ error: expect.stringContaining('Исправьте:') })
     expect(response.body.error).toContain('Поле «number»')
-    expect(response.body.error).toContain('Укажите номер карты')
+    expect(response.body.error).toContain('Номер карты должен содержать 16 цифр')
     expect(response.body.error).toContain('Баланс должен быть числом')
   })
 

@@ -3,6 +3,8 @@ import { InjectModel } from '@nestjs/mongoose'
 import { Model } from 'mongoose'
 import { Card, CardDocument } from '../cards/card.schema'
 import { Operation, OperationDocument } from '../operations/operation.schema'
+import { Transfer, TransferDocument } from '../transfers/transfer.schema'
+import { SequenceService } from '../shared/sequence.service'
 
 const seedCards: Card[] = [
   { id: 1, number: '2202 1234 5678 1234', balance: 12500, currency: '₽', isBlocked: false, expiry: '12/28', cvv: '123', type: 'Mir' },
@@ -32,6 +34,8 @@ export class SeedService implements OnModuleInit {
   constructor(
     @InjectModel(Card.name) private readonly cardModel: Model<CardDocument>,
     @InjectModel(Operation.name) private readonly operationModel: Model<OperationDocument>,
+    @InjectModel(Transfer.name) private readonly transferModel: Model<TransferDocument>,
+    private readonly sequenceService: SequenceService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -43,6 +47,18 @@ export class SeedService implements OnModuleInit {
     if (cardsCount === 0) await this.cardModel.insertMany(seedCards)
     else await this.migrateMissingCvv()
     if (operationsCount === 0) await this.operationModel.insertMany(seedOperations)
+    await this.syncSequences()
+  }
+
+  private async syncSequences(): Promise<void> {
+    const [maxCard, maxOp, maxTransfer] = await Promise.all([
+      this.cardModel.findOne().sort({ id: -1 }).select('id').lean().exec(),
+      this.operationModel.findOne().sort({ id: -1 }).select('id').lean().exec(),
+      this.transferModel.findOne().sort({ id: -1 }).select('id').lean().exec(),
+    ])
+    if (maxCard?.id) await this.sequenceService.ensureAtLeast('cards', Number(maxCard.id))
+    if (maxOp?.id) await this.sequenceService.ensureAtLeast('operations', Number(maxOp.id))
+    if (maxTransfer?.id) await this.sequenceService.ensureAtLeast('transfers', Number(maxTransfer.id))
   }
 
   private async migrateMissingCvv(): Promise<void> {

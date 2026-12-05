@@ -50,7 +50,13 @@ export class ApiExceptionsFilter implements ExceptionFilter {
     }
 
     const operation = exception instanceof InternalOperationError ? exception.operation : 'обработка запроса'
-    console.error(`Internal error during ${operation}:`, exception instanceof Error ? exception.message : exception)
+    const message = exception instanceof Error ? exception.message : String(exception)
+    const cause = exception instanceof InternalOperationError && exception.cause instanceof Error
+      ? exception.cause.stack ?? exception.cause.message
+      : exception instanceof InternalOperationError
+        ? String(exception.cause)
+        : undefined
+    console.error(`Internal error during ${operation}:`, message, cause ?? '')
     response.status(500).json({ error: `Внутренняя ошибка при выполнении операции «${operation}». Попробуйте позже.` })
   }
 }

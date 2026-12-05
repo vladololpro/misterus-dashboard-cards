@@ -5,12 +5,14 @@ import { Card, CardDocument } from './card.schema'
 import { CreateCardDto, PatchCardDto, ReplaceCardDto } from './dto/card.dto'
 import { CardRecord, toCard } from '../shared/serialize'
 import { runOperation } from '../common/internal-operation.error'
+import { SequenceService } from '../shared/sequence.service'
 import type { Card as CardResponse } from '../shared/types'
 
 @Injectable()
 export class CardsService {
   constructor(
     @InjectModel(Card.name) private readonly cardModel: Model<CardDocument>,
+    private readonly sequenceService: SequenceService,
   ) {}
 
   async findAll(): Promise<CardResponse[]> {
@@ -31,8 +33,8 @@ export class CardsService {
 
   async create(dto: CreateCardDto): Promise<CardResponse> {
     return runOperation('создание карты', async () => {
-      const last = await this.cardModel.findOne().sort({ id: -1 }).lean().exec()
-      const doc = await this.cardModel.create({ id: last ? last.id + 1 : 1, ...dto })
+      const id = await this.sequenceService.next('cards')
+      const doc = await this.cardModel.create({ id, ...dto })
       return toCard(doc.toObject() as CardRecord)
     })
   }

@@ -30,15 +30,26 @@ export default defineConfig({
   ],
   webServer: [
     {
+      command: 'node e2e/mock-fx-server.cjs',
+      url: 'http://127.0.0.1:3002/latest/RUB',
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+    {
       command: 'npm run server',
       url: 'http://127.0.0.1:3001/api/cards',
-      reuseExistingServer: true,
-      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        FX_API_URL: 'http://127.0.0.1:3002/latest',
+        MONGO_PORT: process.env.MONGO_PORT ?? '27018',
+      },
     },
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
       url: 'http://127.0.0.1:5173',
-      reuseExistingServer: true,
+      reuseExistingServer: !process.env.CI,
       timeout: 60_000,
     },
   ],

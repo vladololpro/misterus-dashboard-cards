@@ -19,6 +19,11 @@ type TransferState =
   | { status: 'success'; message: string }
   | { status: 'error'; message: string }
 
+function isQuoteExpired(quote: TransferQuote): boolean {
+  const expiresAt = Date.parse(quote.expiresAt)
+  return !Number.isFinite(expiresAt) || expiresAt <= Date.now()
+}
+
 const formatRate = (quote: TransferQuote): string => {
   const from = quote.currencyFrom
   const to = quote.currencyTo
@@ -89,6 +94,24 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
     return () => window.clearTimeout(timer)
   }, [transferState])
 
+  useEffect(() => {
+    if (!quote) return
+
+    const expiresAt = Date.parse(quote.expiresAt)
+    const delay = Number.isFinite(expiresAt) ? Math.max(0, expiresAt - Date.now()) : 0
+
+    const timer = window.setTimeout(() => {
+      setQuote((current) => current?.quoteId === quote.quoteId ? null : current)
+      setTransferState((current) =>
+        current.status === 'confirming' || current.status === 'success'
+          ? current
+          : { status: 'error', message: 'Срок действия курса истёк. Рассчитайте перевод заново' }
+      )
+    }, delay)
+
+    return () => window.clearTimeout(timer)
+  }, [quote])
+
   const resetStatus = () => {
     if (transferState.status !== 'quoting' && transferState.status !== 'confirming') {
       setTransferState({ status: 'idle' })
@@ -149,11 +172,13 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
       quote &&
       quote.fromCardId === activeCard.id &&
       quote.toCardId === targetCard.id &&
-      quote.amountFrom === transferAmount
+      quote.amountFrom === transferAmount &&
+      !isQuoteExpired(quote)
     ) {
       return
     }
 
+    if (quote) setQuote(null)
     setTransferState({ status: 'quoting' })
     try {
       const nextQuote = await quoteTransfer({
@@ -173,7 +198,27 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
   }
 
   const handleConfirm = async () => {
-    if (!activeCard || !targetCard || !quote) return
+    if (!activeCard || !targetCard || !quote || transferState.status === 'confirming') return
+
+    const transferAmount = parseAmount()
+    const isSameQuote =
+      transferAmount !== null &&
+      quote.fromCardId === activeCard.id &&
+      quote.toCardId === targetCard.id &&
+      quote.amountFrom === transferAmount
+
+    if (!isSameQuote) {
+      setQuote(null)
+      setTransferState({ status: 'error', message: 'Данные перевода изменились. Рассчитайте перевод заново' })
+      return
+    }
+
+    if (isQuoteExpired(quote)) {
+      setQuote(null)
+      setTransferState({ status: 'error', message: 'Срок действия курса истёк. Рассчитайте перевод заново' })
+      return
+    }
+
     setTransferState({ status: 'confirming' })
     try {
       const result = await confirmTransfer({
@@ -189,9 +234,10 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
         message: `Перевод ${formatMoney(result.transfer.amountFrom, result.transfer.currencyFrom)} → ${formatMoney(result.transfer.amountTo, result.transfer.currencyTo)} выполнен`,
       })
     } catch (error: unknown) {
+      setQuote(null)
       setTransferState({
         status: 'error',
-        message: getApiErrorMessage(error, 'Не удалось подтвердить перевод'),
+        message: getApiErrorMessage(error, 'Не удалось подтвердить перевод. Рассчитайте перевод заново'),
       })
     }
   }
@@ -296,7 +342,7 @@ function QuickTransfer({ cards, activeCardId }: QuickTransferProps) {
       )}
 
       {hasActiveQuote && quote && transferState.status !== 'success' && (
-        <div className="quick-transfer__confirm" role="dialog" aria-label="Подтверждение перевода">
+        <div className="quick-transfer__confirm" role="dialog" aria-modal="true" aria-label="Подтверждение перевода">
           <div className="quick-transfer__confirm-title">Подтвердите перевод</div>
           <div className="quick-transfer__confirm-row"><span>Спишется</span><strong>{formatMoney(quote.amountFrom, quote.currencyFrom)}</strong></div>
           <div className="quick-transfer__confirm-row"><span>Зачислится</span><strong>{formatMoney(quote.amountTo, quote.currencyTo)}</strong></div>

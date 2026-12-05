@@ -8,6 +8,7 @@ import { ConfirmTransferDto, QuoteTransferDto, TransferDto } from './transfer.dt
 import { Transfer, TransferDocument } from './transfer.schema'
 import { TransferQuoteStore } from './transfer-quote.store'
 import { runOperation } from '../common/internal-operation.error'
+import { SequenceService } from '../shared/sequence.service'
 import type { Card as CardResponse, TransferQuote, TransferResult } from '../shared/types'
 
 const roundMoney = (value: number): number => Math.round(value * 100) / 100
@@ -31,6 +32,7 @@ export class TransfersService {
     private readonly cardsService: CardsService,
     private readonly operationsService: OperationsService,
     private readonly fxService: FxService,
+    private readonly sequenceService: SequenceService,
     @InjectModel(Transfer.name) private readonly transferModel: Model<TransferDocument>,
     @InjectConnection() private readonly connection: Connection,
   ) {}
@@ -53,7 +55,7 @@ export class TransfersService {
 
   async confirm(dto: ConfirmTransferDto): Promise<TransferResult> {
     return runOperation('подтверждение перевода', async () => {
-      const quote = this.quoteStore.get(dto.quoteId)
+      const quote = this.quoteStore.claim(dto.quoteId)
       if (!quote) throw new NotFoundException('Quote перевода не найден или истёк')
       if (
         quote.fromCardId !== dto.fromCardId ||
@@ -63,22 +65,23 @@ export class TransfersService {
         throw new BadRequestException('Quote перевода не соответствует данным подтверждения')
       }
       if (new Date(quote.expiresAt).getTime() <= Date.now()) {
-        this.quoteStore.consume(dto.quoteId)
         throw new BadRequestException('Quote перевода истёк. Рассчитайте перевод заново')
       }
 
       const prepared = await this.prepare(dto)
       if (
         prepared.fromCard.currency !== quote.currencyFrom ||
-        prepared.toCard.currency !== quote.currencyTo ||
-        prepared.amountTo !== roundMoney(quote.amountTo)
+        prepared.toCard.currency !== quote.currencyTo
       ) {
         throw new BadRequestException('Условия перевода изменились. Рассчитайте перевод заново')
       }
 
-      const result = await this.applyTransfer(prepared)
-      this.quoteStore.consume(dto.quoteId)
-      return result
+      return this.applyTransfer({
+        ...prepared,
+        amountTo: roundMoney(quote.amountTo),
+        rate: quote.rate,
+        rateSource: quote.rateSource,
+      })
     })
   }
 
@@ -162,93 +165,123 @@ export class TransfersService {
   }
 
   private async applyTransferInSession(prepared: PreparedTransfer, session?: ClientSession): Promise<TransferResult> {
-    const [fromCard, toCard] = await Promise.all([
-      this.cardsService.findOne(prepared.fromCard.id, session),
-      this.cardsService.findOne(prepared.toCard.id, session),
-    ])
-
-    if (!fromCard || !toCard) throw new NotFoundException('Карта не найдена')
-    if (fromCard.isBlocked || toCard.isBlocked) throw new BadRequestException('Карта заблокирована')
-    if (prepared.amountFrom > fromCard.balance) throw new BadRequestException('Недостаточно средств')
-
-    const updatedFrom = await this.cardsService.update(
-      fromCard.id,
-      { balance: roundMoney(fromCard.balance - prepared.amountFrom) },
-      session,
-    )
-    const updatedTo = await this.cardsService.update(
-      toCard.id,
-      { balance: roundMoney(toCard.balance + prepared.amountTo) },
-      session,
-    )
-    if (!updatedFrom || !updatedTo) throw new NotFoundException('Карта не найдена')
-
     const now = new Date()
     const date = now.toISOString().slice(0, 10)
     const createdAt = now.toISOString()
     const transferId = await this.nextTransferId(session)
     const transferBase = {
       id: transferId,
-      fromCardId: fromCard.id,
-      toCardId: toCard.id,
+      fromCardId: prepared.fromCard.id,
+      toCardId: prepared.toCard.id,
       amountFrom: prepared.amountFrom,
-      currencyFrom: fromCard.currency,
+      currencyFrom: prepared.fromCard.currency,
       amountTo: prepared.amountTo,
-      currencyTo: toCard.currency,
+      currencyTo: prepared.toCard.currency,
       rate: prepared.rate,
       rateSource: prepared.rateSource,
-      status: 'completed' as const,
+      status: 'processing' as const,
       createdAt,
       updatedAt: createdAt,
-      completedAt: createdAt,
       operationIds: [] as number[],
     }
     await this.transferModel.create([transferBase], session ? { session } : {})
 
-    const outgoing = await this.operationsService.create(
-      {
-        cardId: updatedFrom.id,
-        title: `Перевод на карту ${formatCardNumber(updatedTo.number)}`,
-        amount: -prepared.amountFrom,
-        date,
-        createdAt,
-        transferId,
-        currency: fromCard.currency,
-      },
-      session,
-    )
-    const incoming = await this.operationsService.create(
-      {
-        cardId: updatedTo.id,
-        title: `Перевод с карты ${formatCardNumber(updatedFrom.number)}`,
-        amount: prepared.amountTo,
-        date,
-        createdAt,
-        transferId,
-        currency: toCard.currency,
-      },
-      session,
-    )
+    try {
+      const [fromCard, toCard] = await Promise.all([
+        this.cardsService.findOne(prepared.fromCard.id, session),
+        this.cardsService.findOne(prepared.toCard.id, session),
+      ])
 
-    const updateQuery = this.transferModel.updateOne(
-      { id: transferId },
-      { $set: { operationIds: [outgoing.id, incoming.id], updatedAt: new Date().toISOString() } },
-    )
-    if (session) updateQuery.session(session)
-    await updateQuery.exec()
+      if (!fromCard || !toCard) throw new NotFoundException('Карта не найдена')
+      if (fromCard.isBlocked || toCard.isBlocked) throw new BadRequestException('Карта заблокирована')
+      if (prepared.amountFrom > fromCard.balance) throw new BadRequestException('Недостаточно средств')
 
-    return {
-      transfer: { ...transferBase, operationIds: [outgoing.id, incoming.id] },
-      fromCard: updatedFrom,
-      toCard: updatedTo,
-      operations: [outgoing, incoming],
+      const updatedFrom = await this.cardsService.update(
+        fromCard.id,
+        { balance: roundMoney(fromCard.balance - prepared.amountFrom) },
+        session,
+      )
+      const updatedTo = await this.cardsService.update(
+        toCard.id,
+        { balance: roundMoney(toCard.balance + prepared.amountTo) },
+        session,
+      )
+      if (!updatedFrom || !updatedTo) throw new NotFoundException('Карта не найдена')
+
+      const outgoing = await this.operationsService.create(
+        {
+          cardId: updatedFrom.id,
+          title: `Перевод на карту ${formatCardNumber(updatedTo.number)}`,
+          amount: -prepared.amountFrom,
+          date,
+          createdAt,
+          transferId,
+          currency: fromCard.currency,
+        },
+        session,
+      )
+      const incoming = await this.operationsService.create(
+        {
+          cardId: updatedTo.id,
+          title: `Перевод с карты ${formatCardNumber(updatedFrom.number)}`,
+          amount: prepared.amountTo,
+          date,
+          createdAt,
+          transferId,
+          currency: toCard.currency,
+        },
+        session,
+      )
+
+      const completedAt = new Date().toISOString()
+      const completed = {
+        ...transferBase,
+        status: 'completed' as const,
+        updatedAt: completedAt,
+        completedAt,
+        operationIds: [outgoing.id, incoming.id],
+      }
+      const updateQuery = this.transferModel.updateOne(
+        { id: transferId },
+        {
+          $set: {
+            status: 'completed',
+            updatedAt: completedAt,
+            completedAt,
+            operationIds: [outgoing.id, incoming.id],
+          },
+        },
+      )
+      if (session) updateQuery.session(session)
+      await updateQuery.exec()
+
+      return {
+        transfer: completed,
+        fromCard: updatedFrom,
+        toCard: updatedTo,
+        operations: [outgoing, incoming],
+      }
+    } catch (error) {
+      await this.markTransferFailed(transferId, error, session)
+      throw error
+    }
+  }
+
+  private async markTransferFailed(transferId: number, error: unknown, session?: ClientSession): Promise<void> {
+    if (session) return
+    try {
+      const failureReason = error instanceof Error ? error.message.slice(0, 500) : String(error).slice(0, 500)
+      const updatedAt = new Date().toISOString()
+      await this.transferModel.updateOne(
+        { id: transferId },
+        { $set: { status: 'failed', failureReason, updatedAt } },
+      ).exec()
+    } catch {
+      // best-effort: do not mask original error
     }
   }
 
   private async nextTransferId(session?: ClientSession): Promise<number> {
-    const query = this.transferModel.findOne().sort({ id: -1 })
-    if (session) query.session(session)
-    const last = await query.lean().exec()
-    return last ? last.id + 1 : 1
+    return this.sequenceService.next('transfers', session)
   }
 }

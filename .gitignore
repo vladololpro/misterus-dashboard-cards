@@ -25,3 +25,10 @@ blob-report
 *.njsproj
 *.sln
 *.sw?
+
+# Local study/defense/report materials
+def9.html
+def_rgr.html
+rgr-report-material.html
+rgr-report-material.md
+РГР.pdf

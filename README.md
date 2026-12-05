@@ -2,7 +2,7 @@
 
 Учебный SPA-дашборд для управления банковскими картами: список карт, выбор активной карты, блокировка, быстрые переводы, история операций, фильтры и аналитика.
 
-Проект развивается последовательно от лабораторной к лабораторной. Текущее состояние — **ЛР №9: NestJS и база данных**. Приложение не работает с реальным банком: данные читает и изменяет собственный NestJS REST API на MongoDB через Mongoose.
+Проект развивается последовательно от лабораторной к лабораторной. Текущее состояние — **ЛР №9/РГР: NestJS, MongoDB и перевод по модели quote+confirm**. Приложение не работает с реальным банком: данные читает и изменяет собственный NestJS REST API на MongoDB через Mongoose.
 
 ## Содержание
 
@@ -26,7 +26,7 @@
 ## Что умеет приложение
 
 - **Карты:** список карт, баланс, тип и срок действия, выбор активной карты, блокировка и разблокировка, маскировка номера, детали в модальном окне.
-- **Переводы:** между своими картами в одной валюте, с проверкой блокировки, суммы и остатка; создаёт две операции — списание и зачисление.
+- **Переводы:** quote+confirm между своими картами, с проверкой блокировки/суммы/остатка, поддержкой разных валют (FX API + кэш) и подтверждением перед выполнением; создаёт `Transfer` и две операции.
 - **Операции:** история по активной карте и отдельная страница, фильтр «Все / Доходы / Расходы», сортировка от новых к старым, детали операции.
 - **Аналитика:** статистика по картам и валютам, диаграммы доходов и расходов по категориям.
 - **Надёжность:** индикаторы загрузки, обработка сетевых ошибок, повтор запроса, страница 404, базовая доступность интерфейса.
@@ -66,7 +66,7 @@ npm ci
 npm run server
 ```
 
-API будет доступен на `http://localhost:3001`. Сервер читает `MONGODB_URI`; если переменная не задана, для учебного запуска поднимается локальный `mongod` через `mongodb-memory-server`.
+API будет доступен на `http://localhost:3001`. Сервер читает `MONGODB_URI`; если переменная не задана, для учебного запуска поднимается локальный `mongod` (single-node replica set `rs0`) через `mongodb-memory-server` — это нужно для транзакций перевода.
 
 Во втором терминале запустить клиент:
 
@@ -89,8 +89,9 @@ npm run dev
 | `npm run preview` | Посмотреть production-сборку локально |
 | `npm run typecheck` | Проверить типы приложения, backend и e2e-тестов |
 | `npm run lint` | Запустить ESLint |
-| `npm test` | Запустить unit-тесты Jest |
-| `npm run test:backend` | Запустить HTTP-тесты NestJS на MongoDB |
+| `npm test` | Запустить frontend unit-тесты и backend Jest-тесты |
+| `npm run test:unit` | Запустить только frontend unit-тесты |
+| `npm run test:backend` | Запустить backend Jest/HTTP-тесты на MongoDB |
 | `npm run test:e2e` | Запустить Playwright-сценарии в Chromium |
 
 Полный набор проверок:
@@ -114,22 +115,27 @@ npm run build
 │   └── misteRus.jpg                  изображение автора
 ├── backend/
 │   ├── scripts/
-│   │   └── start-server.cjs          запуск mongod и собранного NestJS API
+│   │   └── start-server.cjs          запуск MongoDB (replica set rs0) и NestJS API
 │   ├── src/
 │   │   ├── common/                   validation pipe, фильтр ошибок, обёртка операций
-│   │   ├── cards/                    модуль карт: GET/POST/PUT/PATCH
-│   │   ├── operations/               модуль операций: GET/POST/PUT/PATCH
-│   │   ├── transfers/                переводы между картами
+│   │   ├── cards/                    модуль карт: CRUD, блокировка
+│   │   ├── operations/               модуль операций: CRUD
+│   │   ├── transfers/                quote/confirm перевод, Transfer, quote store
+│   │   ├── fx/                       FX API, нормализация валют, кэш курсов
+│   │   ├── shared/                   counter schema, sequence service, serialize/types
 │   │   ├── demo/                     демонстрация ответов 400 и 500
-│   │   ├── seeds/                    начальные данные в MongoDB
+│   │   ├── seeds/                    начальные данные и синхронизация sequences
 │   │   └── main.ts                   точка входа NestJS
-│   └── test/http.spec.ts             HTTP-тесты API и статусов ошибок
+│   └── test/
+│       ├── create-test-app.ts        тестовое NestJS-приложение на MongoMemoryReplSet
+│       └── http.spec.ts              HTTP-тесты API и статусов ошибок
 ├── src/
 │   ├── app/
 │   │   └── store.ts                  настройка Redux Store и RTK Query middleware
 │   ├── components/
+│   │   ├── AddCardForm.tsx            добавление демо-карты (номер/срок/CVV)
 │   │   ├── BalanceWidget.tsx          баланс активной карты
-│   │   ├── CardDetails.tsx            модалка с информацией о карте
+│   │   ├── CardDetails.tsx            модалка карты (flip/CVV)
 │   │   ├── CardItem.tsx               одна карта: выбор, блокировка, детали
 │   │   ├── CardList.tsx               список карт
 │   │   ├── CategoryPieChart.tsx       круговая диаграмма по категориям
@@ -140,15 +146,13 @@ npm run build
 │   │   ├── Modal.tsx                  переиспользуемое модальное окно
 │   │   ├── NoticeBanner.tsx           уведомления об ошибках и успехе
 │   │   ├── OperationsList.tsx         операции активной карты на главной
-│   │   ├── QuickTransfer.tsx          форма быстрого перевода
+│   │   ├── QuickTransfer.tsx          quote/confirm перевод с модалкой подтверждения
 │   │   └── TransactionDetails.tsx     модалка деталей операции
 │   ├── features/
-│   │   ├── cards/
-│   │   │   └── cardsSlice.ts          ID активной карты
+│   │   ├── cards/cardsSlice.ts        ID активной карты
 │   │   └── filter/
 │   │       ├── filterSlice.ts         состояние фильтра операций
-│   │       └── __tests__/
-│   │           └── filterSlice.test.ts
+│   │       └── __tests__/filterSlice.test.ts
 │   ├── hooks/
 │   │   ├── useActiveCard.ts           активная карта, фильтрация и сортировка
 │   │   ├── useBankData.ts             загрузка карт и операций через RTK Query
@@ -162,27 +166,14 @@ npm run build
 │   │   │   ├── bankApiSlice.ts        RTK Query endpoints и теги кеша
 │   │   │   ├── client.ts              Axios instance и interceptors
 │   │   │   ├── errors.ts              извлечение текста ошибки API
-│   │   │   ├── guards.ts              проверка ответов API как unknown
-│   │   │   └── __tests__/
-│   │   │       ├── bankApiAsync.test.ts  async-тесты загрузки и сохранения
-│   │   │       ├── guards.test.ts        тесты guard-функций
-│   │   │       └── testStore.ts          helper с настоящим RTK Query store
+│   │   │   ├── guards.ts              runtime-проверка ответов API (unknown)
+│   │   │   └── __tests__/             тесты guards и async endpoints
 │   │   ├── config/
 │   │   │   ├── api.ts                 базовый адрес API
 │   │   │   └── demoCard.ts            заготовленная карта для формы добавления
-│   │   ├── lib/
-│   │   │   ├── formatCard.ts          маскирование и автоформатирование номера карты
-│   │   │   ├── formatExpiry.ts        автоформатирование срока действия карты
-│   │   │   ├── formatMoney.ts         форматирование сумм и валюты
-│   │   │   ├── getCardById.ts         поиск карты по ID
-│   │   │   ├── getMerchantIcon.ts     категория, иконка и цвет операции
-│   │   │   ├── operationsStats.ts     статистика и данные диаграмм
-│   │   │   ├── sortOperations.ts      сортировка операций от новых к старым
-│   │   │   └── __tests__/             7 файлов unit-тестов утилит
-│   │   ├── types/
-│   │   │   └── index.ts               доменные типы приложения
-│   │   └── ui/
-│   │       └── Button.tsx             общая кнопка на нативных props
+│   │   ├── lib/                       форматирование, сортировка, статистика, категории
+│   │   ├── types/index.ts             доменные типы приложения
+│   │   └── ui/Button.tsx              общая кнопка
 │   ├── App.css                        стили приложения
 │   ├── App.tsx                        маршруты
 │   ├── index.css                      базовые стили
@@ -190,17 +181,14 @@ npm run build
 │   └── vite-env.d.ts                  типы окружения Vite
 ├── e2e/
 │   ├── dashboard.spec.ts              Playwright-сценарии пользователя
-│   └── error-statuses.spec.ts         проверка ответов 400 и 500
-├── eslint.config.js                   правила линтера
-├── index.html                         HTML-шаблон
-├── jest.config.cjs                    конфигурация Jest и ts-jest
-├── jest.setup.cjs                     mock localStorage для Node
-├── package.json                       зависимости и скрипты
-├── package-lock.json                  зафиксированные версии пакетов
-├── playwright.config.ts               браузер, webServer и настройки e2e
-├── tsconfig.json                      проверка типов приложения
-├── tsconfig.e2e.json                  проверка типов e2e-файлов
-└── vite.config.js                     dev-сервер, сборка и алиасы
+│   ├── error-statuses.spec.ts         проверка ответов 400 и 500
+│   ├── transfer.spec.ts               e2e перевода с quote/confirm и FX
+│   └── mock-fx-server.cjs             локальный mock FX для детерминированных e2e
+├── def9.html                          шпаргалка/разбор для защиты ЛР9
+├── playwright.config.ts               браузер, webServer (API+Vite+mock FX) и e2e
+├── jest.config.cjs                    конфигурация Jest и ts-jest (frontend)
+├── jest.backend.config.cjs            конфигурация Jest для backend
+└── README.md                          документация проекта
 ```
 
 Зависимости идут сверху вниз:
@@ -249,26 +237,29 @@ backend независим от клиентского кода
 
 1. `useBankData` вызывает хуки RTK Query `useGetCardsQuery` и `useGetOperationsQuery`.
 2. RTK Query через собственный `axiosBaseQuery` обращается к `apiClient`.
-3. Ответ приходит как `unknown` и проверяется guard-функциями `isCardArray` / `isOperationArray`.
+3. Ответ приходит как `unknown` и проверяется guard-функциями (`isCardArray`, `isOperationArray`, для мутаций — `isCard`, `isTransferQuote`, `isTransferResult`).
 4. Проверенные данные кешируются RTK Query и попадают в страницы через хуки.
 5. Если структура ответа неверная, запрос завершается ошибкой, а не передаёт невалидные данные в UI.
 
 ### Блокировка карты
 
-`CardItem` вызывает mutation `toggleCardBlock`. После успешного ответа RTK Query инвалидирует тег списка карт, поэтому балансы и статусы обновляются автоматически.
+`CardItem` вызывает mutation `toggleCardBlock`. После успешного ответа RTK Query инвалидирует тег списка карт и конкретную карту, поэтому балансы и статусы обновляются автоматически.
 
 ### Перевод
 
-`QuickTransfer` проверяет:
+Перевод выполняется в два шага: `quote` (расчёт) и `confirm` (выполнение).
+
+`QuickTransfer` проверяет на клиенте:
 
 - выбраны ли карты-источник и получатель;
-- не одна ли это карта;
-- не заблокированы ли карты;
-- совпадают ли валюты;
+- не выбрана ли одна и та же карта;
+- не заблокирована ли карта-источник;
 - положительная ли сумма;
 - достаточно ли средств.
 
-Сумма принимается с точкой или запятой и округляется до копеек. Сервер возвращает обновлённые карты и две новые операции. После mutation инвалидируются теги `Card` и `Operation`, поэтому интерфейс сразу показывает новые балансы и историю.
+После `quote` сервер дополнительно проверяет данные, возвращает `quoteId`, сумму списания/зачисления, курс и время действия. Для разных валют используется FX-курс (`FX_API_URL`, по умолчанию `https://open.er-api.com/v6/latest`, опционально `FX_API_KEY`), результат кэшируется (TTL 10 мин). В UI подтверждение показывает курс в виде `1 $ = XX,XX ₽`.
+
+`confirm` атомарно забирает quote, повторно проверяет данные/баланс, создаёт `Transfer` (`processing` → `completed/failed`) и две операции, обновляет балансы карт. При ошибке подтверждения фронт сбрасывает устаревший quote и просит рассчитать перевод заново. После mutation инвалидируются теги `Card` и `Operation`, поэтому интерфейс сразу показывает новые балансы и историю.
 
 ### Фильтрация и аналитика
 
@@ -296,9 +287,10 @@ backend независим от клиентского кода
 | `id` | `number` | Идентификатор карты |
 | `number` | `string` | Номер карты; в UI показываются только последние 4 цифры |
 | `balance` | `number` | Доступный остаток |
-| `currency` | `string` | Валюта: `₽` или `$` |
+| `currency` | `string` | Валюта: `₽`, `$`, `€` |
 | `isBlocked` | `boolean` | Статус блокировки |
 | `expiry` | `string` | Срок действия в формате `MM/YY` |
+| `cvv` | `string` | CVV (3 цифры, для демо/РГР-потока) |
 | `type` | `'Mir' \| 'Visa' \| 'MasterCard'` | Платёжная система |
 
 ### `Operation`
@@ -311,14 +303,19 @@ backend независим от клиентского кода
 | `amount` | `number` | Сумма: `+` для дохода, `-` для расхода |
 | `date` | `string` | Дата операции |
 | `createdAt` | `string?` | Точное время; если отсутствует, используется `date` |
+| `transferId` | `number?` | Связь с переводом |
+| `currency` | `string?` | Валюта операции |
 
 ### Остальные типы
 
 | Тип | Назначение |
 | --- | --- |
+| `TransferQuote` | Расчёт перевода: quoteId, суммы, курс, source, expiresAt |
+| `Transfer` | Запись перевода: статус `processing/completed/failed`, rate/amounts/operationIds |
+| `TransferQuotePayload` | `fromCardId`, `toCardId`, `amount` |
+| `TransferConfirmPayload` | payload quote + `quoteId` |
+| `TransferResult` | `transfer`, обновлённые карты и две созданные операции |
 | `FilterValue` | `all`, `income` или `expense` |
-| `TransferPayload` | `fromCardId`, `toCardId`, `amount` для запроса перевода |
-| `TransferResult` | Обновлённые карты и две созданные операции |
 | `LoadingState` | Union состояний загрузки: `idle`, `loading`, `success`, `error` |
 
 В проекте используются утилитарные типы `Pick`, `Omit`, `Record`, дженерик `useLocalStorage<T>` и дженерик-запрос `request<T>`. Внешние данные всегда сначала воспринимаются как `unknown`, а не приводятся через `as`.
@@ -340,7 +337,9 @@ NestJS API работает с MongoDB через Mongoose и предостав
 | `PUT` | `/api/operations/:id` | Заменить все редактируемые поля операции |
 | `PATCH` | `/api/operations/:id` | Изменить только переданные поля операции |
 | `POST` | `/api/cards/:id/toggle-block` | Менять статус блокировки из интерфейса |
-| `POST` | `/api/transfers` | Выполнять перевод из интерфейса |
+| `POST` | `/api/transfers/quote` | Рассчитать перевод (курс/сумма/срок действия quote) |
+| `POST` | `/api/transfers/confirm` | Подтвердить и выполнить перевод по quote |
+| `POST` | `/api/transfers` | Legacy-совместимость: выполняет quote+confirm одним запросом |
 | `GET` | `/api/demo/bad-request` | Демонстрация actionable `400` |
 | `GET` | `/api/demo/internal-error` | Демонстрация безопасного `500` |
 
@@ -366,9 +365,9 @@ RTK Query использует теги `Card` и `Operation`. Mutation инва
 Покрыты:
 
 - чистые утилиты форматирования, сортировки, поиска, категорий и статистики;
-- guard-функции и редьюсер фильтра;
+- guard-функции (включая transfer quote/result) и редьюсер фильтра;
 - асинхронные эндпоинты RTK Query: успех, ошибка, неверный формат ответа;
-- обычные, пустые и невалидные данные.
+- FX/transfer сервисы и quote/confirm поведение.
 
 В async-тестах подменяется только `apiClient.request`, то есть ответ сервера. Сами эндпоинты и store остаются настоящими.
 
@@ -376,17 +375,17 @@ RTK Query использует теги `Card` и `Operation`. Mutation инва
 npm test
 ```
 
-Результат: **11 файлов, 108 тестов**.
+Результат: **frontend 11 suites / 111 tests + backend 4 suites / 26 tests**.
 
 ### HTTP-тесты backend
 
-`backend/test/http.spec.ts` поднимает NestJS-приложение с отдельным MongoDB-инстансом и проверяет реальные HTTP-ответы. Для POST, PUT и PATCH после изменения обязательно выполняется GET и проверяется сохранённое состояние. Также проверяются list/get by id, `404`, actionable `400` и безопасный `500`.
+`backend/test/*.spec.ts` поднимают NestJS-приложение с in-memory MongoDB replica set и проверяют реальные HTTP-ответы: CRUD карт/операций, quote/confirm, FX-конвертацию, идемпотентность quote, rollback при ошибке, `404`, actionable `400` и безопасный `500`.
 
 ```bash
 npm run test:backend
 ```
 
-Результат: **16 тестов**.
+Результат: **4 suites / 26 tests**.
 
 ### E2E-тесты
 
@@ -396,19 +395,19 @@ Playwright открывает реальный сайт в Chromium и выпо�
 
 1. Загрузка карт и операций.
 2. Блокировка и разблокировка карты с проверкой результата через GET.
-3. Перевод с проверкой уведомления и новой операции через GET.
+3. Перевод (quote/confirm) с проверкой уведомления и новой операции через GET.
 4. Фильтрация доходов и расходов.
-5. Страница 404.
-6. Закрытие деталей операции крестиком, `Escape` и кликом по фону.
-7. Добавление валидной карты и защита от дубля.
-8. Маска срока действия: slash, лимит длины и backspace.
+5. Закрытие деталей операции крестиком, `Escape` и кликом по фону.
+6. Добавление валидной демо-карты (номер/срок/CVV), защита от дубля и маска ввода.
+7. Переключение валюты диаграмм.
+8. Страница 404.
 
-Отдельно проверяются статусы ошибок в `e2e/error-statuses.spec.ts`:
+Отдельно:
 
-1. `400` объясняет, что исправить в запросе.
-2. `500` называет операцию и не показывает технические детали.
+- `e2e/transfer.spec.ts` — перевод с подтверждением и конвертацией валют (FX mock).
+- `e2e/error-statuses.spec.ts` — `400` объясняет, что исправить; `500` называет операцию и не показывает технические детали.
 
-`playwright.config.ts` сам поднимает NestJS API и Vite через `webServer`, поэтому отдельно запускать серверы перед e2e-тестами не нужно.
+`playwright.config.ts` сам поднимает mock FX, NestJS API и Vite через `webServer`, поэтому отдельно запускать серверы перед e2e-тестами не нужно.
 
 На новой машине перед первым запуском:
 
@@ -422,7 +421,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Результат: **10 сценариев**.
+Результат: **11 сценариев (Chromium)**.
 
 ## Как расширять
 
@@ -440,14 +439,15 @@ npm run test:e2e
 | Старые данные после изменения сервера | Перезапустить API: данные хранятся в MongoDB, но seed применяется при старте |
 | Ошибки типов после обновления пакетов | Проверить версии `typescript` и `typescript-eslint` через `npm ls` |
 | Пустые диаграммы | Есть ли операции и совпадают ли `cardId` с ID карт |
-| Перевод недоступен | Проверить выбор карт, блокировку, валюту, сумму и остаток |
+| Перевод недоступен | Проверить выбор карт, блокировку, сумму, остаток, срок действия quote и доступность FX API |
 | e2e-тесты не запускаются | Выполнить `npx playwright install chromium` |
 
 ## Ограничения
 
 - Для учебного запуска без `MONGODB_URI` используется локальный `mongod` через `mongodb-memory-server`; данные сбрасываются после остановки.
 - Нет авторизации и реального банковского API.
-- Переводы возможны только между картами одной валюты.
+- Переводы работают между своими картами; для разных валют используется внешний FX API (нужен интернет/доступ к провайдеру), при недоступности FX quote/confirm вернёт ошибку.
+- В dev без внешнего `MONGODB_URI` сервер поднимает single-node replica set `rs0` для транзакций; при внешнем standalone Mongo fallback может работать без транзакций.
 - `API_URL` задан в коде, без `.env`.
 - Нет CI, code splitting и ленивой загрузки страниц.
 - Диаграммы сделаны через CSS `conic-gradient`, без библиотеки графиков.

@@ -5,12 +5,14 @@ import { Operation, OperationDocument } from './operation.schema'
 import { CreateOperationDto, PatchOperationDto, ReplaceOperationDto } from './dto/operation.dto'
 import { OperationRecord, toOperation } from '../shared/serialize'
 import { runOperation } from '../common/internal-operation.error'
+import { SequenceService } from '../shared/sequence.service'
 import type { Operation as OperationResponse } from '../shared/types'
 
 @Injectable()
 export class OperationsService {
   constructor(
     @InjectModel(Operation.name) private readonly operationModel: Model<OperationDocument>,
+    private readonly sequenceService: SequenceService,
   ) {}
 
   async findAll(): Promise<OperationResponse[]> {
@@ -29,10 +31,8 @@ export class OperationsService {
 
   async create(dto: CreateOperationDto, session?: ClientSession): Promise<OperationResponse> {
     return runOperation('создание операции', async () => {
-      const lastQuery = this.operationModel.findOne().sort({ id: -1 })
-      if (session) lastQuery.session(session)
-      const last = await lastQuery.lean().exec()
-      const payload = { id: last ? last.id + 1 : 1, ...dto }
+      const id = await this.sequenceService.next('operations', session)
+      const payload = { id, ...dto }
       if (session) {
         const [doc] = await this.operationModel.create([payload], { session })
         return toOperation(doc.toObject() as OperationRecord)

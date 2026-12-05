@@ -42,6 +42,11 @@ test('блокирует и разблокирует карту', async ({ page,
 })
 
 test('выполняет перевод и показывает результат на странице', async ({ page, request }) => {
+  const [sourceBefore, targetBefore] = await Promise.all([
+    request.get(`${API_URL}/cards/1`).then((r) => r.json()),
+    request.get(`${API_URL}/cards/2`).then((r) => r.json()),
+  ])
+
   await page.goto('/')
 
   const sourceCard = page.locator('.card-item').filter({ hasText: '**** 1234' })
@@ -72,8 +77,8 @@ test('выполняет перевод и показывает результа
   const targetResponse = await request.get(`${API_URL}/cards/2`)
   const operationsResponse = await request.get(`${API_URL}/operations`)
 
-  expect((await sourceResponse.json()).balance).toBe(12400)
-  expect((await targetResponse.json()).balance).toBe(3300)
+  expect((await sourceResponse.json()).balance).toBe(Number((sourceBefore.balance - 100).toFixed(2)))
+  expect((await targetResponse.json()).balance).toBe(Number((targetBefore.balance + 100).toFixed(2)))
   expect(await operationsResponse.json()).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ title: 'Перевод на карту **** 5678', amount: -100 }),

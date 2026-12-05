@@ -29,13 +29,9 @@ export class TransferQuoteStore {
     return quote
   }
 
-  get(quoteId: string): StoredQuote | null {
+  claim(quoteId: string): StoredQuote | null {
     this.cleanup()
-    return this.quotes.get(quoteId) ?? null
-  }
-
-  consume(quoteId: string): StoredQuote | null {
-    const quote = this.get(quoteId)
+    const quote = this.quotes.get(quoteId) ?? null
     if (quote) this.quotes.delete(quoteId)
     return quote
   }

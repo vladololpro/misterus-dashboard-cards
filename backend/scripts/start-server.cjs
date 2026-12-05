@@ -84,12 +84,24 @@ const start = async () => {
     '--dbpath', dbPath,
     '--port', String(mongoPort),
     '--bind_ip', '127.0.0.1',
+    '--replSet', 'rs0',
     '--noauth',
   ], { stdio: ['ignore', 'ignore', 'inherit'] })
   mongoProcess.on('error', () => stop(1))
 
   await waitForPort()
-  startServer(`mongodb://127.0.0.1:${mongoPort}/misterus`)
+  const { MongoClient } = require('mongodb')
+  const client = new MongoClient(`mongodb://127.0.0.1:${mongoPort}/?directConnection=true`)
+  await client.connect()
+  try {
+    await client.db('admin').command({ replSetInitiate: { _id: 'rs0', members: [{ _id: 0, host: `127.0.0.1:${mongoPort}` }] } })
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    if (!msg.includes('already initialized')) throw error
+  } finally {
+    await client.close()
+  }
+  startServer(`mongodb://127.0.0.1:${mongoPort}/misterus?replicaSet=rs0&directConnection=true`)
 }
 
 process.on('SIGINT', () => stop(0))

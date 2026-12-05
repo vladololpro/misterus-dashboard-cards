@@ -12,6 +12,9 @@ describe('TransfersService', () => {
   const fxService = {
     getRate: jest.fn(),
   }
+  const sequenceService = {
+    next: jest.fn(),
+  }
   const transferModel = {
     create: jest.fn(),
     updateOne: jest.fn(),
@@ -33,6 +36,7 @@ describe('TransfersService', () => {
       cardsService as never,
       operationsService as never,
       fxService as never,
+      sequenceService as never,
       transferModel as never,
       connection as never,
     )

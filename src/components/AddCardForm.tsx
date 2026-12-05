@@ -81,7 +81,7 @@ function AddCardForm({ cards, onClose, onCreated }: AddCardFormProps) {
     if (!isKnownCard) {
       setState({
         status: 'error',
-        message: 'Такой карты не существует. Проверьте номер и срок действия.',
+        message: 'Такой карты не существует. Проверьте номер, срок действия и cvv.',
       })
       return
     }

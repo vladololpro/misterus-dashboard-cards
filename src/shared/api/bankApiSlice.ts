@@ -11,7 +11,7 @@ import {
   TransferQuotePayload,
   TransferResult,
 } from '../types'
-import { isCard, isCardArray, isOperation, isOperationArray } from './guards'
+import { isCard, isCardArray, isOperation, isOperationArray, isTransferQuote, isTransferResult } from './guards'
 
 interface AxiosQueryArgs {
   url: string
@@ -115,6 +115,12 @@ export const bankApiSlice = createApi({
         method: 'POST',
         data: payload,
       }),
+      transformResponse: (response: unknown) => {
+        if (!isCard(response)) {
+          throw new Error('Invalid response format for created card')
+        }
+        return response
+      },
       invalidatesTags: [{ type: 'Card', id: 'LIST' }],
     }),
 
@@ -123,7 +129,16 @@ export const bankApiSlice = createApi({
         url: `/api/cards/${cardId}/toggle-block`,
         method: 'POST',
       }),
-      invalidatesTags: [{ type: 'Card', id: 'LIST' }],
+      transformResponse: (response: unknown) => {
+        if (!isCard(response)) {
+          throw new Error('Invalid response format for updated card')
+        }
+        return response
+      },
+      invalidatesTags: (_result, _error, cardId) => [
+        { type: 'Card', id: 'LIST' },
+        { type: 'Card', id: cardId },
+      ],
     }),
 
     quoteTransfer: builder.mutation<TransferQuote, TransferQuotePayload>({
@@ -132,6 +147,12 @@ export const bankApiSlice = createApi({
         method: 'POST',
         data: payload,
       }),
+      transformResponse: (response: unknown) => {
+        if (!isTransferQuote(response)) {
+          throw new Error('Invalid response format for transfer quote')
+        }
+        return response
+      },
     }),
 
     confirmTransfer: builder.mutation<TransferResult, TransferConfirmPayload>({
@@ -140,8 +161,16 @@ export const bankApiSlice = createApi({
         method: 'POST',
         data: payload,
       }),
-      invalidatesTags: [
+      transformResponse: (response: unknown) => {
+        if (!isTransferResult(response)) {
+          throw new Error('Invalid response format for transfer result')
+        }
+        return response
+      },
+      invalidatesTags: (_result, _error, payload) => [
         { type: 'Card', id: 'LIST' },
+        { type: 'Card', id: payload.fromCardId },
+        { type: 'Card', id: payload.toCardId },
         { type: 'Operation', id: 'LIST' },
       ],
     }),

@@ -10,13 +10,10 @@ const ensureUnblocked = async (card: Locator) => {
 }
 
 test('выполняет перевод с подтверждением и конвертацией', async ({ page, request }) => {
-  await page.route('**/open.er-api.com/**', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ result: 'success', rates: { USD: 0.01 } }),
-    })
-  })
+  const [sourceBefore, targetBefore] = await Promise.all([
+    request.get(`${API_URL}/cards/1`).then((r) => r.json()),
+    request.get(`${API_URL}/cards/3`).then((r) => r.json()),
+  ])
 
   await page.goto('/')
   const sourceCard = page.locator('.card-item').filter({ hasText: '**** 1234' })
@@ -40,6 +37,6 @@ test('выполняет перевод с подтверждением и ко�
 
   const sourceResponse = await request.get(`${API_URL}/cards/1`)
   const targetResponse = await request.get(`${API_URL}/cards/3`)
-  expect((await sourceResponse.json()).balance).toBe(12400)
-  expect((await targetResponse.json()).balance).toBe(871)
+  expect((await sourceResponse.json()).balance).toBe(Number((sourceBefore.balance - 100).toFixed(2)))
+  expect((await targetResponse.json()).balance).toBe(Number((targetBefore.balance + 1).toFixed(2)))
 })
