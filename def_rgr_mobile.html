@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f7fb" />
+  <title>Защита РГР — кейс перевода между картами (MisterUS)</title>
+  <style>
+    :root{--bg:#f5f7fb;--paper:#fff;--ink:#1f2937;--muted:#5f6b7a;--line:#dbe3ee;--accent:#0f62d6;--soft:#eef5ff;--ok:#edf8f0;--okb:#cfe6d4;--warn:#fff9e8;--warnb:#f0dfad;--code:#f4f6f9}
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.58;overflow-x:auto}
+    .wrap{max-width:1380px;margin:0 auto;padding:24px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:20px;align-items:start}
+    .side{position:sticky;top:16px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px}
+    .side h2{margin:0 0 10px;font-size:16px}.side ol{margin:0;padding-left:20px}.side li{margin:7px 0}.side a{color:var(--accent);text-decoration:none}
+    .main{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:28px 32px 40px;min-width:0}
+    h1{margin:0 0 8px;font-size:32px;line-height:1.2} h2{margin:34px 0 12px;padding-top:10px;border-top:1px solid var(--line);font-size:24px}
+    h3{margin:22px 0 10px;font-size:18px} h4{margin:16px 0 8px;font-size:15px} p{margin:10px 0} ul,ol{margin:8px 0 12px;padding-left:24px} li{margin:6px 0}
+    code,pre{font-family:Consolas,"Courier New",monospace;font-size:13px} code{background:#f1f4f8;padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+    pre{background:var(--code);border:1px solid #e5e9ef;border-radius:10px;padding:14px 16px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:10px 0 14px;-webkit-overflow-scrolling:touch}
+    .muted{color:var(--muted)} .note,.ok,.warn,.card{border:1px solid;border-radius:10px;padding:12px 14px;margin:12px 0 16px}
+    .note{background:var(--soft);border-color:#cfe0ff}.ok{background:var(--ok);border-color:var(--okb)}.warn{background:var(--warn);border-color:var(--warnb)} .card{background:#fbfcfe;border-color:var(--line)}
+    .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 16px}
+    .table-wrap table{margin:0}
+    table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:14px;min-width:520px}
+    th,td{border:1px solid var(--line);padding:8px 10px;vertical-align:top;text-align:left} th{background:#f7f9fc}
+    .path{display:inline-block;margin:4px 0;padding:5px 9px;background:#f7f9fc;border:1px solid #dbe3ec;border-radius:8px;font-family:Consolas,"Courier New",monospace;font-size:13px;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .show{background:#f8fafc;border:1px dashed #b9cbe0;border-radius:10px;padding:10px 12px;margin:10px 0 14px}
+    .show strong{color:#1f5da8}
+    .small{font-size:14px}
+    @media (max-width:1100px){.wrap{grid-template-columns:1fr}.side{position:static}.grid2{grid-template-columns:1fr}}
+    @media (max-width:700px){
+      body{background:var(--paper)}
+      .wrap{max-width:none;width:100%;padding:0;gap:0;grid-template-columns:1fr}
+      .side{position:static;padding:14px 14px 10px;border-radius:0;border-left:none;border-right:none;border-top:none}
+      .side ol{padding-left:18px}
+      .side li{margin:10px 0}
+      .side a{display:inline-block;padding:2px 0}
+      .main{padding:16px 14px 28px;border-radius:0;border:none;min-width:0;width:100%}
+      h1{font-size:28px;line-height:1.25}
+      h2{font-size:22px;margin-top:28px}
+      h3{font-size:18px}
+      p,li,td,th{font-size:16px;line-height:1.65}
+      code,pre{font-size:13px}
+      pre{padding:12px}
+      table{min-width:420px}
+      .small{font-size:15px}
+    }
+    @media print{body{background:#fff}.wrap{display:block;padding:0}.side{display:none}.main{border:none;padding:0}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="side">
+      <h2>Пункты отчёта РГР</h2>
+      <ol>
+        <li><a href="#req">Требования</a></li>
+        <li><a href="#schema">Схема работы</a></li>
+        <li><a href="#arch">Архитектура бэкенда и фронтенда</a></li>
+        <li><a href="#tests">Тестирование</a></li>
+      </ol>
+      <p class="muted small" style="margin-top:14px;">Структура под пункты отчёта РГР: можно идти сверху вниз и отвечать по каждому пункту.</p>
+    </nav>
+
+    <main class="main">
+      <h1>Защита РГР: сквозной кейс «Перевод между своими картами»</h1>
+      <p class="muted">Проект MisterUS (React + NestJS + MongoDB). Ниже — разбор именно кейса, его логики, кода и проверок.</p>
+      <h2 id="req">1. Требования (кейс перевода)</h2>
+      <p>В этом пункте коротко описываю, какой функционал реализован и какие требования к нему.</p>
+      <div class="note">
+        <strong>Суть кейса:</strong> в РГР реализован сквозной кейс перевода между своими банковскими картами. Пользователь не просто отправляет сумму «вслепую», а сначала получает предварительный расчёт перевода, а потом подтверждает его. Это позволяет показать реальный пользовательский сценарий end-to-end: действие в интерфейсе → запрос на backend → проверка данных и бизнес-правил → работа с БД/внешним API → возврат результата и обновление экрана.
+      </div>
+
+      <h3>Что пользователь может сделать</h3>
+      <ul>
+        <li>Выбрать карту, с которой списывать деньги, и карту, на которую зачислять.</li>
+        <li>Ввести сумму и нажать «Рассчитать перевод».</li>
+        <li>Увидеть предварительный расчёт: сколько спишется, сколько зачислится, по какому курсу (если валюты разные).</li>
+        <li>Подтвердить перевод уже осознанно, а не сразу списывать деньги одним кликом.</li>
+        <li>После подтверждения увидеть обновлённые балансы карт и две новые записи в истории операций: расход по карте-источнику и доход по карте-получателю.</li>
+      </ul>
+
+      <h3>Какой результат получает пользователь</h3>
+      <ul>
+        <li><strong>На этапе расчёта (quote):</strong> понятный preview перевода до фактического списания.</li>
+        <li><strong>На этапе подтверждения (confirm):</strong> фактически выполненный перевод, сохранённый в системе.</li>
+        <li><strong>В интерфейсе:</strong> сообщение об успехе, обновлённые балансы и актуальная история операций без перезагрузки страницы.</li>
+        <li><strong>При ошибке:</strong> понятное сообщение (например, недостаточно средств, карта заблокирована, quote истёк, не удалось получить курс валют).</li>
+      </ul>
+
+      <h3>Почему кейс устроен именно так</h3>
+      <ul>
+        <li><strong>Два шага <code>quote -> confirm</code></strong> делают перевод прозрачным: пользователь сначала видит результат расчёта, потом подтверждает.</li>
+        <li><strong>Повторная проверка на confirm</strong> защищает от устаревших данных: за время между расчётом и подтверждением баланс/статус карты могли измениться.</li>
+        <li><strong>Quote одноразовый и с TTL</strong> (хранится временно на backend): его нельзя подтвердить повторно или слишком поздно.</li>
+        <li><strong>Перевод — бизнес-операция, а не просто PATCH баланса</strong>: при confirm создаётся сущность Transfer, обновляются карты и создаются 2 операции истории. Это удобно для аудита и объяснения.</li>
+      </ul>
+
+      <div class="show">
+        <strong>Что можно показать в UI:</strong> экран «Быстрый перевод» → ввод суммы → кнопка «Рассчитать перевод» → модалка подтверждения (спишется/зачислится/курс) → «Подтвердить перевод» → зелёный баннер и обновлённые балансы/история.
+      </div>
+
+      <div class="note">
+        <strong>Материал для подготовки (п.1 — Требования)</strong>
+        <ul>
+          <li><strong>Что говорить:</strong> «Я реализовал сквозной кейс перевода между своими картами по модели quote → confirm. Пользователь сначала получает расчёт (сумма списания, сумма зачисления, курс), а потом подтверждает перевод. После confirm обновляются балансы и история операций, при ошибках показывается понятное сообщение».</li>
+          <li><strong>Запомнить:</strong> quote = предварительный расчёт без списания; confirm = фактическое выполнение. Валютный перевод использует внешний FX API; quote одноразовый и имеет TTL.</li>
+          <li><strong>Возможные вопросы:</strong> <em>Почему не один запрос?</em> — чтобы пользователь видел курс/сумму до списания и подтвердил осознанно. <em>Почему повторная проверка на confirm?</em> — баланс/блокировка могли измениться после quote. <em>Что если курс изменился?</em> — confirm применяет rate/amountTo из сохранённого quote.</li>
+        </ul>
+      </div>
+      <h2 id="schema">2. Схема работы (как проходит сценарий)</h2>
+      <p>Сейчас пройду по шагам: что делает пользователь в UI, какой запрос уходит, как backend обрабатывает перевод и что в итоге видит пользователь.</p>
+      <div class="copy">
+        <p><strong>Полный путь запроса (от фронта до контроллера и обратно):</strong> <code>QuickTransfer.tsx</code> (UI/submit) → <code>bankApiSlice.ts</code> (RTK Query mutation, axiosBaseQuery/apiClient) → HTTP <code>POST /api/transfers/quote</code> или <code>/confirm</code> → <code>TransfersController</code> (NestJS endpoint + DTO) → <code>TransfersService</code> (бизнес-логика) → MongoDB/FxService/QuoteStore → JSON-ответ → RTK Query <code>invalidateTags</code>/refetch → обновление UI.</p>
+      </div>
+      <div class="note">
+        <strong>Материал для подготовки (п.2 — Схема работы)</strong>
+        <ul>
+          <li><strong>Что говорить (коротко по схеме):</strong> «Пользователь выбирает карты и сумму → фронт отправляет POST /api/transfers/quote → backend проверяет входные данные, читает карты из MongoDB, проверяет правила, при разных валютах получает курс через FxService и сохраняет временный quote → фронт показывает модалку подтверждения → пользователь подтверждает → фронт отправляет POST /api/transfers/confirm с quoteId → backend снова всё проверяет, создаёт Transfer, обновляет балансы, создаёт 2 операции, завершает Transfer → фронт получает результат, обновляет кэш и показывает новый баланс/историю».</li>
+          <li><strong>Что обязательно назвать:</strong> действие пользователя, запрос фронтенда, обработка на бэкенде, работа с БД/внешним API, отображение результата.</li>
+          <li><strong>Вопросы:</strong> <em>Где меняются балансы?</em> — только на confirm. <em>Что делает quote?</em> — только расчёт/preview. <em>Что если quote истёк?</em> — backend/фронт отклоняют и просят пересчитать.</li>
+        </ul>
+      </div>
+
+      <h3>Шаг 1. Пользователь заполняет форму и запускает расчёт</h3>
+      <p>Пользователь выбирает карту-получателя, вводит сумму и нажимает «Рассчитать перевод». Карта-источник — активная выбранная карта.</p>
+      <p><span class="path">src/components/QuickTransfer.tsx (handleSubmit)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Проверяет ввод в форме, не даёт отправить некорректный перевод и запрашивает расчёт (quote).</p>
+      <pre><code>const handleSubmit = async (e: FormEvent&lt;HTMLFormElement&gt;) =&gt; {
+  e.preventDefault()
+
+  if (!activeCard) {
+    setTransferState({ status: 'error', message: 'Сначала выберите карту-источник' })
+    return
+  }
+
+  if (activeCard.isBlocked) {
+    setTransferState({ status: 'error', message: 'Карта-источник заблокирована' })
+    return
+  }
+
+  if (!targetCard) {
+    setTransferState({ status: 'error', message: 'Выберите карту для перевода' })
+    return
+  }
+
+  const transferAmount = parseAmount()
+  if (transferAmount === null) {
+    setTransferState({ status: 'error', message: 'Введите корректную сумму больше нуля' })
+    return
+  }
+
+  if (transferAmount &gt; activeCard.balance) {
+    setTransferState({ status: 'error', message: 'Недостаточно средств на карте' })
+    return
+  }
+
+  if (
+    quote &amp;&amp;
+    quote.fromCardId === activeCard.id &amp;&amp;
+    quote.toCardId === targetCard.id &amp;&amp;
+    quote.amountFrom === transferAmount &amp;&amp;
+    !isQuoteExpired(quote)
+  ) {
+    return
+  }
+
+  if (quote) setQuote(null)
+  setTransferState({ status: 'quoting' })
+  try {
+    const nextQuote = await quoteTransfer({
+      fromCardId: activeCard.id,
+      toCardId: targetCard.id,
+      amount: transferAmount,
+    }).unwrap()
+    setQuote(nextQuote)
+    setTransferState({ status: 'idle' })
+  } catch (error: unknown) {
+    setQuote(null)
+    setTransferState({
+      status: 'error',
+      message: getApiErrorMessage(error, 'Не удалось рассчитать перевод'),
+    })
+  }
+}</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>const handleSubmit = async (e: FormEvent&lt;HTMLFormElement&gt;) =&gt; {</code></td><td>Обработчик отправки формы «Рассчитать перевод». <code>async</code> нужен, потому что внутри будет запрос к API.</td></tr>
+          <tr><td><code>e.preventDefault()</code></td><td>Отменяет стандартную перезагрузку страницы при submit формы.</td></tr>
+          <tr><td><code>if (!activeCard) { ... return }</code></td><td>Если карта, с которой списывать деньги, не выбрана — показываем ошибку и дальше не идём.</td></tr>
+          <tr><td><code>if (activeCard.isBlocked) { ... return }</code></td><td>Блокирует расчёт, если карта-источник заблокирована.</td></tr>
+          <tr><td><code>if (!targetCard) { ... return }</code></td><td>Если карта получателя не выбрана — тоже останавливаемся и показываем ошибку.</td></tr>
+          <tr><td><code>const transferAmount = parseAmount()</code></td><td>Превращает текст из поля в обычное число (понимает запятую и точку, округляет до 2 знаков). Если введено что-то некорректное — возвращает <code>null</code>.</td></tr>
+          <tr><td><code>if (transferAmount === null) { ... return }</code></td><td>Отсекает пустую/некорректную/неположительную сумму.</td></tr>
+          <tr><td><code>if (transferAmount &gt; activeCard.balance) { ... return }</code></td><td>Быстрая UI-проверка недостатка средств (backend проверит это повторно).</td></tr>
+          <tr><td><code>if (quote && ... same cards/amount && !isQuoteExpired(quote)) { return }</code></td><td>Если актуальный quote для тех же параметров уже есть, повторный запрос не отправляется.</td></tr>
+          <tr><td><code>if (quote) setQuote(null)</code></td><td>Если старый quote ещё есть, убираем его — потому что пользователь уже меняет данные и старый расчёт больше не подходит.</td></tr>
+          <tr><td><code>setTransferState({ status: 'quoting' })</code></td><td>Переводит UI в состояние расчёта.</td></tr>
+          <tr><td><code>const nextQuote = await quoteTransfer({ fromCardId, toCardId, amount: transferAmount }).unwrap()</code></td><td>Запускаем подготовленный запрос на сервер (RTK Query mutation), который уходит в <code>POST /api/transfers/quote</code>.</td></tr>
+          <tr><td><code>setQuote(nextQuote); setTransferState({ status: 'idle' })</code></td><td>Сохраняем полученный quote в состояние компонента и возвращаем UI в обычный режим. После этого показывается модалка подтверждения.</td></tr>
+          <tr><td><code>catch (error) { setQuote(null); setTransferState({ status: 'error', message: getApiErrorMessage(...) }) }</code></td><td>При ошибке очищает quote и показывает нормализованное сообщение пользователю.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать:</strong> «На фронте я сначала делаю быстрые проверки ввода (карта выбрана, не заблокирована, сумма корректна, хватает средств), чтобы пользователь сразу получил понятную ошибку. Если актуальный quote уже есть — повторный запрос не отправляю. Иначе вызываю mutation quoteTransfer и сохраняю результат в state».</div>
+
+      <h3>Шаг 2. Frontend отправляет quote-запрос (RTK Query)</h3>
+      <p><span class="path">src/shared/api/bankApiSlice.ts (quoteTransfer)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Отправляет POST /api/transfers/quote через RTK Query и проверяет формат ответа.</p>
+      <pre><code>quoteTransfer: builder.mutation&lt;TransferQuote, TransferQuotePayload&gt;({
+  query: (payload) =&gt; ({
+    url: '/api/transfers/quote',
+    method: 'POST',
+    data: payload,
+  }),
+  transformResponse: (response: unknown) =&gt; {
+    if (!isTransferQuote(response)) {
+      throw new Error('Invalid response format for transfer quote')
+    }
+    return response
+  },
+}),</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>quoteTransfer: builder.mutation&lt;TransferQuote, TransferQuotePayload&gt;({ ... })</code></td><td>Создаём в RTK Query «mutation» — то есть действие, которое отправляет запрос на сервер (здесь POST). В типах указано: что отправляем (<code>TransferQuotePayload</code>: id карт и сумма) и что должны получить в ответ (<code>TransferQuote</code>: готовый расчёт).</td></tr>
+          <tr><td><code>query: (payload) =&gt; ({ url: '/api/transfers/quote', method: 'POST', data: payload })</code></td><td>Говорим RTK Query, какой HTTP-запрос отправить: метод POST, адрес <code>/api/transfers/quote</code>, а в body — данные из формы (<code>payload</code>).</td></tr>
+          <tr><td><code>transformResponse: (response: unknown) =&gt; { ... }</code></td><td>Эта функция получает сырой ответ от сервера и проверяет его перед тем, как отдать в компонент.</td></tr>
+          <tr><td><code>if (!isTransferQuote(response)) throw new Error(...)</code></td><td>Если ответ не похож на ожидаемый объект quote (не прошёл проверку-guard), выбрасываем ошибку, чтобы в UI не попали битые данные.</td></tr>
+          <tr><td><code>return response</code></td><td>Если проверка прошла — возвращаем quote в компонент как нормальный результат.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать:</strong> «Фронтенд через RTK Query отправляет POST /api/transfers/quote с данными формы (какие карты и какая сумма). После ответа мы проверяем формат данных функцией-guard <code>isTransferQuote</code>: если сервер прислал неожиданный ответ, UI его не примет».</div>
+
+      <h3>Шаг 3. Backend принимает quote и рассчитывает preview</h3>
+      <p><span class="path">backend/src/transfers/transfers.controller.ts</span></p>
+      <div class="note small"><strong>Пояснение:</strong> <code>Controller</code> — класс на backend, который принимает HTTP-запросы и возвращает ответы. <code>@Post('quote')</code> — декоратор NestJS: этот метод обрабатывает POST-запрос по адресу <code>/api/transfers/quote</code>. <code>DTO</code> — объект входных данных запроса (тело/body), который потом проверяется валидацией.</div>
+      <p class="small"><strong>Что делает этот код:</strong> Принимает HTTP-запрос на quote, проверяет входные данные (DTO) и передаёт их в сервис.</p>
+      <pre><code>@Post('quote')
+quote(@Body() dto: QuoteTransferDto): Promise&lt;TransferQuote&gt; {
+  return this.transfersService.quote(dto)
+}</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>@Post('quote')</code></td><td>Декоратор маршрута: говорит NestJS вызывать этот метод при HTTP POST запросе на <code>/api/transfers/quote</code>.</td></tr>
+          <tr><td><code>quote(@Body() dto: QuoteTransferDto)</code></td><td><code>@Body()</code> достаёт JSON-тело запроса; данные попадают в DTO-объект <code>QuoteTransferDto</code> для проверки и передачи в сервис.</td></tr>
+          <tr><td><code>return this.transfersService.quote(dto)</code></td><td>Контроллер сам ничего не считает — он просто передаёт данные в сервис, где находится настоящая логика.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать:</strong> «Контроллер сам перевод не считает: он принимает тело запроса (DTO) и передаёт его в сервис. Сервис читает карты из MongoDB, проверяет правила (карты существуют, не заблокированы, хватает денег), считает курс (1:1 или через FxService) и сохраняет временный quote с <code>quoteId</code> и сроком действия. Балансы на этом этапе ещё не меняются».</div>
+
+      <h3>Шаг 4. Пользователь подтверждает перевод</h3>
+      <p><span class="path">src/components/QuickTransfer.tsx (handleConfirm)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Проверяет, что quote актуален, и отправляет подтверждение перевода (confirm).</p>
+      <pre><code>const handleConfirm = async () =&gt; {
+  if (!activeCard || !targetCard || !quote || transferState.status === 'confirming') return
+
+  const transferAmount = parseAmount()
+  const isSameQuote =
+    transferAmount !== null &amp;&amp;
+    quote.fromCardId === activeCard.id &amp;&amp;
+    quote.toCardId === targetCard.id &amp;&amp;
+    quote.amountFrom === transferAmount
+
+  if (!isSameQuote) {
+    setQuote(null)
+    setTransferState({ status: 'error', message: 'Данные перевода изменились. Рассчитайте перевод заново' })
+    return
+  }
+
+  if (isQuoteExpired(quote)) {
+    setQuote(null)
+    setTransferState({ status: 'error', message: 'Срок действия курса истёк. Рассчитайте перевод заново' })
+    return
+  }
+
+  setTransferState({ status: 'confirming' })
+  try {
+    const result = await confirmTransfer({
+      fromCardId: quote.fromCardId,
+      toCardId: quote.toCardId,
+      amount: quote.amountFrom,
+      quoteId: quote.quoteId,
+    }).unwrap()
+    setAmount('')
+    setQuote(null)
+    setTransferState({
+      status: 'success',
+      message: `Перевод ${formatMoney(result.transfer.amountFrom, result.transfer.currencyFrom)} → ${formatMoney(result.transfer.amountTo, result.transfer.currencyTo)} выполнен`,
+    })
+  } catch (error: unknown) {
+    setQuote(null)
+    setTransferState({
+      status: 'error',
+      message: getApiErrorMessage(error, 'Не удалось подтвердить перевод. Рассчитайте перевод заново'),
+    })
+  }
+}</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>if (!activeCard || !targetCard || !quote || transferState.status === 'confirming') return</code></td><td>Если чего-то не хватает (нет карты, нет рассчитанного quote) или подтверждение уже отправляется прямо сейчас — ничего не делаем, чтобы не отправить запрос повторно.</td></tr>
+          <tr><td><code>const transferAmount = parseAmount()</code></td><td>Ещё раз берём сумму из поля ввода и превращаем её в число, чтобы сравнить с тем, что было в quote.</td></tr>
+          <tr><td><code>const isSameQuote = ...</code></td><td>Проверяем, что пользователь ничего не поменял после расчёта: те же карты и та же сумма, что в quote.</td></tr>
+          <tr><td><code>if (!isSameQuote) { setQuote(null); setTransferState(error...) return }</code></td><td>Если данные уже не совпадают с quote, старый расчёт нельзя подтверждать. Сбрасываем его и просим пользователя посчитать заново.</td></tr>
+          <tr><td><code>if (isQuoteExpired(quote)) { ... return }</code></td><td>Если время действия quote уже прошло, подтверждать его нельзя — курс/условия могли устареть, поэтому просим пересчитать.</td></tr>
+          <tr><td><code>setTransferState({ status: 'confirming' })</code></td><td>Ставим состояние «подтверждение выполняется», чтобы кнопки заблокировались и пользователь не нажал второй раз.</td></tr>
+          <tr><td><code>const result = await confirmTransfer({ fromCardId, toCardId, amount, quoteId }).unwrap()</code></td><td>Отправляем на backend запрос подтверждения (<code>POST /api/transfers/confirm</code>) с данными перевода и <code>quoteId</code>. <code>unwrap()</code> берёт успешный ответ или выбрасывает ошибку.</td></tr>
+          <tr><td><code>setAmount(''); setQuote(null); setTransferState({ status: 'success', message: ... })</code></td><td>Если всё прошло успешно: очищаем поле суммы, убираем использованный quote и показываем зелёное сообщение о выполненном переводе.</td></tr>
+          <tr><td><code>catch (error) { setQuote(null); setTransferState({ status: 'error', ... }) }</code></td><td>Если сервер вернул ошибку: убираем старый quote и показываем человеку понятный текст ошибки.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Шаг 5. Frontend отправляет confirm (RTK Query) и инвалидирует кэш</h3>
+      <p><span class="path">src/shared/api/bankApiSlice.ts (confirmTransfer)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Отправляет POST /api/transfers/confirm и после успеха обновляет кэш карт/операций.</p>
+      <pre><code>confirmTransfer: builder.mutation&lt;TransferResult, TransferConfirmPayload&gt;({
+  query: (payload) =&gt; ({
+    url: '/api/transfers/confirm',
+    method: 'POST',
+    data: payload,
+  }),
+  transformResponse: (response: unknown) =&gt; {
+    if (!isTransferResult(response)) {
+      throw new Error('Invalid response format for transfer result')
+    }
+    return response
+  },
+  invalidatesTags: (_result, _error, payload) =&gt; [
+    { type: 'Card', id: 'LIST' },
+    { type: 'Card', id: payload.fromCardId },
+    { type: 'Card', id: payload.toCardId },
+    { type: 'Operation', id: 'LIST' },
+  ],
+}),</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>confirmTransfer: builder.mutation&lt;TransferResult, TransferConfirmPayload&gt;({ ... })</code></td><td>Создаём второе действие (mutation) — для подтверждения перевода. Отправляем <code>TransferConfirmPayload</code> (данные перевода + <code>quoteId</code>), а в ответ ожидаем <code>TransferResult</code> (итог перевода, обновлённые карты и операции).</td></tr>
+          <tr><td><code>query: (payload) =&gt; ({ url: '/api/transfers/confirm', method: 'POST', data: payload })</code></td><td>Отправляем POST на <code>/api/transfers/confirm</code> и передаём в body данные для подтверждения (включая <code>quoteId</code>).</td></tr>
+          <tr><td><code>transformResponse + isTransferResult(response)</code></td><td>Проверяем ответ сервера: это действительно результат перевода (transfer, карты, операции), а не неожиданный формат.</td></tr>
+          <tr><td><code>invalidatesTags: (_result, _error, payload) =&gt; [...]</code></td><td>После успешного подтверждения говорим RTK Query: «данные по картам и операциям устарели, их нужно загрузить заново».</td></tr>
+          <tr><td><code>{ type: 'Operation', id: 'LIST' }</code></td><td>Отдельно обновляем список операций, чтобы в истории сразу появились две новые записи (расход и доход).</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать:</strong> «confirmTransfer отправляет POST /api/transfers/confirm. После успеха мы помечаем кэш карт и операций как устаревший (<code>invalidatesTags</code>), и RTK Query сам заново загружает свежие данные. Поэтому баланс и история обновляются без перезагрузки страницы».</div>
+
+      <h3>Шаг 6. Backend подтверждает и применяет перевод</h3>
+      <p><span class="path">backend/src/transfers/transfers.service.ts (confirm)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Проверяет quote и условия перевода повторно, затем применяет перевод.</p>
+      <pre><code>async confirm(dto: ConfirmTransferDto): Promise&lt;TransferResult&gt; {
+  return runOperation('подтверждение перевода', async () =&gt; {
+    const quote = this.quoteStore.claim(dto.quoteId)
+    if (!quote) throw new NotFoundException('Quote перевода не найден или истёк')
+    if (quote.fromCardId !== dto.fromCardId || quote.toCardId !== dto.toCardId || roundMoney(quote.amountFrom) !== roundMoney(dto.amount)) {
+      throw new BadRequestException('Quote перевода не соответствует данным подтверждения')
+    }
+    if (new Date(quote.expiresAt).getTime() &lt;= Date.now()) {
+      throw new BadRequestException('Quote перевода истёк. Рассчитайте перевод заново')
+    }
+
+    const prepared = await this.prepare(dto)
+    if (prepared.fromCard.currency !== quote.currencyFrom || prepared.toCard.currency !== quote.currencyTo) {
+      throw new BadRequestException('Условия перевода изменились. Рассчитайте перевод заново')
+    }
+
+    return this.applyTransfer({
+      ...prepared,
+      amountTo: roundMoney(quote.amountTo),
+      rate: quote.rate,
+      rateSource: quote.rateSource,
+    })
+  })
+}</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>const quote = this.quoteStore.claim(dto.quoteId)</code></td><td>Достаём сохранённый quote по <code>quoteId</code>. Метод <code>claim()</code> сразу удаляет его из хранилища — поэтому один и тот же quote нельзя подтвердить второй раз.</td></tr>
+          <tr><td><code>if (!quote) throw new NotFoundException('Quote перевода не найден или истёк')</code></td><td>Если quote не нашли (его нет, он уже использован или удалён по TTL) — возвращаем ошибку и перевод не выполняем.</td></tr>
+          <tr><td><code>if (quote.fromCardId !== dto.fromCardId || quote.toCardId !== dto.toCardId || roundMoney(quote.amountFrom) !== roundMoney(dto.amount)) ...</code></td><td>Сверяем данные подтверждения с тем, что было в quote: те же карты и та же сумма. Это защита от подмены данных.</td></tr>
+          <tr><td><code>if (new Date(quote.expiresAt).getTime() &lt;= Date.now()) ...</code></td><td>Проверяем, не истёк ли срок действия quote. Если истёк — подтверждать нельзя.</td></tr>
+          <tr><td><code>const prepared = await this.prepare(dto)</code></td><td>Перед реальным переводом ещё раз загружаем карты из БД и запускаем проверки (баланс, блокировка, существование карт).</td></tr>
+          <tr><td><code>if (prepared.fromCard.currency !== quote.currencyFrom || prepared.toCard.currency !== quote.currencyTo) ...</code></td><td>Если валюты карт поменялись с момента расчёта, использовать старый quote нельзя — просим пересчитать.</td></tr>
+          <tr><td><code>return this.applyTransfer({ ...prepared, amountTo: roundMoney(quote.amountTo), rate: quote.rate, rateSource: quote.rateSource })</code></td><td>Запускаем фактическое выполнение перевода. Важно: берём курс и сумму зачисления именно из quote, который пользователь подтвердил.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать:</strong> «На confirm backend забирает quote одноразово (claim), сверяет payload, проверяет срок, снова читает карты и проверяет баланс/блокировку. Применяет rate/amountTo из quote. Создаёт Transfer(processing), обновляет балансы, создаёт 2 операции, переводит Transfer в completed. При поддержке MongoDB это идёт транзакцией».</div>
+      <h2 id="arch">3. Архитектура бэкенда и фронтенда</h2>
+      <p>Дальше коротко покажу, из каких частей состоит кейс, как связаны фронтенд/бэкенд и где проходит основная логика.</p>
+
+      <h3 id="arch-layers">3.1. Общая схема компонентов</h3>
+      <p>Этот кейс проходит через все слои приложения. Если коротко — UI собирает данные и показывает результат, backend принимает решение и выполняет бизнес-логику, MongoDB хранит состояние, внешний FX API даёт курс валют.</p>
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>Слой</th><th>Что делает в кейсе</th><th>Файлы</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>UI (React)</td>
+            <td>Форма перевода, локальные проверки, показ модалки подтверждения, успех/ошибка.</td>
+            <td><code>src/components/QuickTransfer.tsx</code>, <code>src/components/NoticeBanner.tsx</code></td>
+          </tr>
+          <tr>
+            <td>API-слой фронта</td>
+            <td>Отправляет HTTP-запросы quote/confirm, проверяет формат ответа от сервера и после успешного confirm заставляет обновить кэш карт/операций.</td>
+            <td><code>src/shared/api/bankApiSlice.ts</code>, <code>src/shared/api/client.ts</code>, <code>src/shared/api/guards.ts</code></td>
+          </tr>
+          <tr>
+            <td>Controller (NestJS)</td>
+            <td>Принимает HTTP-запросы и передаёт DTO в сервис.</td>
+            <td><code>backend/src/transfers/transfers.controller.ts</code></td>
+          </tr>
+          <tr>
+            <td>Service (бизнес-логика)</td>
+            <td>Главная логика кейса: quote, проверки, confirm, расчёт/применение перевода, запись результата.</td>
+            <td><code>backend/src/transfers/transfers.service.ts</code></td>
+          </tr>
+          <tr>
+            <td>Хранилище quote</td>
+            <td>Временное хранение расчёта в памяти (TTL + одноразовый claim).</td>
+            <td><code>backend/src/transfers/transfer-quote.store.ts</code></td>
+          </tr>
+          <tr>
+            <td>FX интеграция</td>
+            <td>Получение курса валют из внешнего API и кэширование.</td>
+            <td><code>backend/src/fx/fx.service.ts</code></td>
+          </tr>
+          <tr>
+            <td>MongoDB / Mongoose</td>
+            <td>Хранит карты, операции, transfers, счётчики id; читает/обновляет данные при переводе.</td>
+            <td><code>backend/src/cards/*</code>, <code>backend/src/operations/*</code>, <code>backend/src/transfers/transfer.schema.ts</code></td>
+          </tr>
+        </tbody>
+      </table></div>
+
+      <div class="note">
+        <strong>Как сказать на защите:</strong> «UI отвечает за взаимодействие с пользователем, RTK Query — за запросы и обновление кэша, NestJS controller/service — за бизнес-логику, MongoDB — за сохранение состояния, а FxService — за внешний курс валют. Кейс сквозной, потому что проходит через все эти слои».
+      </div>
+      <div class="note">
+        <strong>Материал для подготовки (п.3 — Архитектура)</strong>
+        <ul>
+          <li><strong>Что говорить:</strong> «Фронтенд — React + RTK Query: компонент собирает ввод и вызывает mutation. Backend — NestJS: Controller принимает HTTP и DTO, Service выполняет бизнес-логику, Mongoose работает с MongoDB. Для курса валют используется отдельный FxService с внешним API и кэшем».</li>
+          <li><strong>Запомнить цепочку:</strong> QuickTransfer → bankApiSlice/axios → TransfersController → TransfersService → (CardsService/OperationsService/FxService/TransferQuoteStore/MongoDB) → JSON-ответ → invalidate/refetch → UI.</li>
+          <li><strong>Вопросы:</strong> <em>Почему контроллер тонкий?</em> — валидация/HTTP отдельно, бизнес-правила в сервисе. <em>Почему quote хранится в памяти?</em> — это короткоживущий одноразовый расчёт (TTL 2 мин), для учебного кейса достаточно. <em>Почему Transfer отдельная сущность?</em> — для аудита: суммы, курс, статус, связь с операциями.</li>
+        </ul>
+      </div>
+      <h3 id="api">3.2. Endpoints и контракты (backend + API-слой)</h3>
+      <p>Теперь покажу, через какие endpoint’ы идёт кейс и какие данные передаются на каждом этапе.</p>
+      <div class="note small"><strong>Пояснение терминов:</strong> <code>Endpoint</code> — конкретный адрес API + HTTP-метод (например <code>POST /api/transfers/quote</code>). <code>Controller</code> в NestJS — класс-обработчик HTTP-запросов. <code>@Controller('api/transfers')</code> задаёт базовый путь, а <code>@Post('quote')</code>/<code>@Post('confirm')</code> — конкретные маршруты. <code>DTO</code> (Data Transfer Object) — класс-описание входных данных запроса; по нему Nest/ValidationPipe проверяют типы и обязательные поля.</div>
+
+      <h3>3.2.1. Основные endpoints кейса</h3>
+      <p><span class="path">backend/src/transfers/transfers.controller.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Объявляет HTTP-маршруты кейса: quote (расчёт), confirm (подтверждение) и совместимый alias.</p>
+      <pre><code>@Controller('api/transfers')
+export class TransfersController {
+  constructor(private readonly transfersService: TransfersService) {}
+
+  @Post('quote')
+  quote(@Body() dto: QuoteTransferDto): Promise&lt;TransferQuote&gt; {
+    return this.transfersService.quote(dto)
+  }
+
+  @Post('confirm')
+  confirm(@Body() dto: ConfirmTransferDto): Promise&lt;TransferResult&gt; {
+    return this.transfersService.confirm(dto)
+  }
+
+  @Post()
+  transfer(@Body() dto: TransferDto): Promise&lt;TransferResult&gt; {
+    return this.transfersService.transfer(dto)
+  }
+}</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>@Controller('api/transfers')</code></td><td>Декоратор NestJS: объявляет класс контроллером и задаёт базовый URL <code>/api/transfers</code>.</td></tr>
+          <tr><td><code>@Post('quote') quote(@Body() dto: QuoteTransferDto)</code></td><td>POST-маршрут <code>/api/transfers/quote</code>; тело запроса (<code>@Body()</code>) приходит как DTO и идёт в сервис.</td></tr>
+          <tr><td><code>@Post('confirm') confirm(@Body() dto: ConfirmTransferDto)</code></td><td>POST-маршрут <code>/api/transfers/confirm</code> для подтверждения по <code>quoteId</code>.</td></tr>
+          <tr><td><code>@Post() transfer(@Body() dto: TransferDto)</code></td><td><code>@Post()</code> без пути — POST на базовый <code>/api/transfers</code> (совместимый alias).</td></tr>
+          <tr><td><code>return this.transfersService.quote/confirm/transfer(dto)</code></td><td>Контроллер только маршрутизирует запрос и отдаёт ответ; бизнес-логика в сервисе.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>3.2.2. DTO входа (валидация контракта)</h3>
+      <p><span class="path">backend/src/transfers/transfer.dto.ts</span></p>
+      <div class="note small"><strong>Пояснение:</strong> <code>DTO</code> (Data Transfer Object) — класс-контракт входных данных. Декораторы <code>@IsInt</code>, <code>@IsNumber</code>, <code>@Min</code>, <code>@IsString</code>, <code>@IsNotEmpty</code> — правила валидации полей; их проверяет <code>ValidationPipe</code>.</div>
+      <p class="small"><strong>Что делает этот код:</strong> Описывает и валидирует входные поля запроса (типы, сумма, quoteId).</p>
+      <pre><code>export class QuoteTransferDto {
+  @IsInt({ message: 'Укажите id карты-источника целым числом' })
+  fromCardId!: number
+
+  @IsInt({ message: 'Укажите id карты-получателя целым числом' })
+  toCardId!: number
+
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: 'Сумма перевода должна быть числом' })
+  @Min(0.01, { message: 'Укажите сумму перевода больше нуля' })
+  amount!: number
+}
+
+export class ConfirmTransferDto extends QuoteTransferDto {
+  @IsString({ message: 'Укажите quoteId строкой' })
+  @IsNotEmpty({ message: 'Укажите quoteId' })
+  quoteId!: string
+}</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>export class QuoteTransferDto {</code></td><td>DTO для расчёта перевода.</td></tr>
+          <tr><td><code>@IsInt(...) fromCardId!: number</code></td><td>Id карты-источника должен быть целым числом.</td></tr>
+          <tr><td><code>@IsInt(...) toCardId!: number</code></td><td>Id карты-получателя должен быть целым числом.</td></tr>
+          <tr><td><code>@IsNumber({ allowNaN: false, allowInfinity: false }, ...) amount!: number</code></td><td>Сумма должна быть обычным числом (без NaN/Infinity).</td></tr>
+          <tr><td><code>@Min(0.01, ...) amount</code></td><td>Сумма перевода должна быть больше нуля.</td></tr>
+          <tr><td><code>export class ConfirmTransferDto extends QuoteTransferDto { ... }</code></td><td>DTO подтверждения наследует поля quote и добавляет <code>quoteId</code>.</td></tr>
+          <tr><td><code>@IsString(...) @IsNotEmpty(...) quoteId!: string</code></td><td>Для confirm обязателен непустой строковый <code>quoteId</code>.</td></tr>
+          <tr><td><code>export class TransferDto extends QuoteTransferDto {}</code></td><td>Alias DTO для совместимого endpoint <code>POST /api/transfers</code>.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 id="db">3.3. Что сохраняется в БД при confirm</h3>
+      <p>После успешного confirm в MongoDB фиксируется не только новый баланс, но и сам перевод с историей операций.</p>
+
+      <h3>Что хранится</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Коллекция</th><th>Роль в кейсе</th></tr></thead>
+        <tbody>
+          <tr><td><code>cards</code></td><td>Карты пользователя (номер, баланс, валюта, блокировка, срок, CVV, тип). При confirm обновляются балансы источника и получателя.</td></tr>
+          <tr><td><code>transfers</code></td><td>Отдельная сущность перевода: участники, суммы/валюты, курс, источник курса, статус, даты, связанные операции.</td></tr>
+          <tr><td><code>operations</code></td><td>История для UI: 2 записи на перевод (расход у источника, доход у получателя) с <code>transferId</code>.</td></tr>
+          <tr><td><code>counters</code></td><td>Служебные счётчики для последовательных числовых id.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Схема Transfer (MongoDB / Mongoose)</h3>
+      <p><span class="path">backend/src/transfers/transfer.schema.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Описывает, как transfer хранится в MongoDB (поля, типы, коллекция).</p>
+      <pre><code>@Schema({ collection: 'transfers', versionKey: false, timestamps: false })
+export class Transfer {
+  @Prop({ required: true, unique: true })
+  id!: number
+
+  @Prop({ required: true }) fromCardId!: number
+  @Prop({ required: true }) toCardId!: number
+
+  @Prop({ required: true }) amountFrom!: number
+  @Prop({ required: true }) currencyFrom!: string
+  @Prop({ required: true }) amountTo!: number
+  @Prop({ required: true }) currencyTo!: string
+
+  @Prop({ required: true }) rate!: number
+  @Prop({ required: true }) rateSource!: string
+
+  @Prop({ required: true, enum: ['processing', 'completed', 'failed'] })
+  status!: 'processing' | 'completed' | 'failed'
+
+  @Prop({ required: false }) failureReason?: string
+  @Prop({ required: true }) createdAt!: string
+  @Prop({ required: true }) updatedAt!: string
+  @Prop({ required: false }) completedAt?: string
+
+  @Prop({ type: [Number], required: true, default: [] })
+  operationIds!: number[]
+}</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>@Schema({ collection: 'transfers', versionKey: false, timestamps: false })</code></td><td>Настраивает коллекцию <code>transfers</code>; служебные timestamps/versionKey управляются вручную/по схеме.</td></tr>
+          <tr><td><code>@Prop({ required: true, unique: true }) id!: number</code></td><td>Уникальный бизнес-id перевода.</td></tr>
+          <tr><td><code>fromCardId / toCardId</code></td><td>Хранят id карты-источника и карты-получателя.</td></tr>
+          <tr><td><code>amountFrom / currencyFrom / amountTo / currencyTo</code></td><td>Фиксируют обе стороны перевода: списание и зачисление с валютами.</td></tr>
+          <tr><td><code>rate / rateSource</code></td><td>Сохраняют применённый курс и источник курса.</td></tr>
+          <tr><td><code>status: 'processing' | 'completed' | 'failed'</code></td><td>Хранит состояние жизненного цикла перевода.</td></tr>
+          <tr><td><code>failureReason? / createdAt / updatedAt / completedAt?</code></td><td>Служебные поля для аудита времени и причины ошибки.</td></tr>
+          <tr><td><code>operationIds: number[]</code></td><td>Связывает перевод с созданными операциями истории (обычно 2 записи).</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать (3.3):</strong> «В БД меняются не только балансы. Создаётся Transfer (processing→completed), обновляются две карты, создаются две операции истории с transferId. В Transfer сохраняются обе суммы, обе валюты, курс и источник курса — это важно для аудита».</div>
+
+      <h3 id="fx">3.4. Внешний FX API и курс валют</h3>
+      <p>Теперь отдельно про валютную часть: откуда берётся курс и как он попадает в расчёт перевода.</p>
+      <p>Курс валют берётся не из хардкода в переводе, а через backend-сервис <code>FxService</code>, который обращается к внешнему FX API. Это нужно для кейса с разными валютами (например ₽ → $).</p>
+
+      <h3>Как это устроено (логика)</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Шаг</th><th>Что происходит</th></tr></thead>
+        <tbody>
+          <tr><td>1. Проверка валют</td><td>В <code>TransfersService.prepare()</code> сравниваются валюты карт. Если одинаковые — курс <code>1</code>, источник <code>same-currency</code>, внешний API не вызывается.</td></tr>
+          <tr><td>2. Запрос курса</td><td>Если валюты разные — вызывается <code>fxService.getRate(fromCard.currency, toCard.currency)</code>.</td></tr>
+          <tr><td>3. Нормализация и кэш</td><td><code>FxService</code> нормализует <code>₽/$/€</code> в ISO-коды и сначала проверяет in-memory кэш (TTL по умолчанию 10 минут).</td></tr>
+          <tr><td>4. Внешний API</td><td>При промахе кэша делает HTTP-запрос к FX API (по умолчанию <code>https://open.er-api.com/v6/latest</code>, можно переопределить <code>FX_API_URL</code>; в e2e подставляется mock).</td></tr>
+          <tr><td>5. Ошибки</td><td>Некорректный ответ/недоступность API приводят к контролируемой ошибке (<code>BadGatewayException</code>), а не к «сырому» падению.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>Место вызова в переводе</h3>
+      <p><span class="path">backend/src/transfers/transfers.service.ts (prepare)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Выбирает курс 1:1 для одной валюты или запрашивает внешний FX для разных валют.</p>
+      <pre><code>const sameCurrency = fromCard.currency === toCard.currency
+const fx = sameCurrency
+  ? { rate: 1, source: 'same-currency' }
+  : await this.fxService.getRate(fromCard.currency, toCard.currency)
+
+const amountTo = roundMoney(amountFrom * fx.rate)</code></pre>
+            <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>const sameCurrency = fromCard.currency === toCard.currency</code></td><td>Проверяем, одинаковые ли валюты у карт. От этого зависит: нужен внешний курс или нет.</td></tr>
+          <tr><td><code>const fx = sameCurrency ? { rate: 1, source: 'same-currency' } : await this.fxService.getRate(fromCard.currency, toCard.currency)</code></td><td>Для одинаковых валют берёт курс 1:1; для разных вызывает <code>FxService</code> (внешний FX API/кэш).</td></tr>
+          <tr><td><code>const amountTo = roundMoney(amountFrom * fx.rate)</code></td><td>Считаем, сколько получит вторая карта: умножаем сумму на курс и округляем до 2 знаков.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="note small"><strong>Что сказать (3.4):</strong> «Курс берёт FxService. Если валюты одинаковые — same-currency, rate=1. Если разные — нормализую валюты, проверяю кэш, затем запрашиваю внешний FX API. URL берётся из FX_API_URL (в e2e подменяется mock). При плохом ответе/ошибке возвращаю контролируемый BadGatewayException».</div>
+
+      <h3 id="errors">3.5. Валидация и обработка ошибок</h3>
+      <p>Теперь про защиту от неправильных действий: где данные проверяются и как сервер возвращает ошибки.</p>
+      <p>Проверки есть на двух уровнях: быстрые проверки в UI (удобство пользователя) и настоящая защита на backend (UI можно обойти прямым запросом).</p>
+
+      <h3>3.5.1. Где происходит валидация</h3>
+      <div class="note small"><strong>Пояснение:</strong> <code>ValidationPipe</code> — встроенный механизм NestJS: он проверяет DTO до вызова метода контроллера. Если данные не проходят правила, backend возвращает 400 и сервис не выполняется.</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Уровень</th><th>Что проверяется</th></tr></thead>
+        <tbody>
+          <tr><td>Frontend (<code>QuickTransfer.tsx</code>)</td><td>Карта выбрана, источник не заблокирован, сумма корректна, хватает средств, quote актуален.</td></tr>
+          <tr><td>Backend DTO / ValidationPipe</td><td>Формат входа: типы, обязательные поля, диапазоны, лишние поля.</td></tr>
+          <tr><td>Backend бизнес-логика (<code>TransfersService</code>)</td><td>Правила по данным из БД: карты существуют, не одинаковые, не заблокированы, баланс достаточен, quote валиден/соответствует payload.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p><span class="path">backend/src/main.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Подключает глобальную валидацию DTO для всех входящих запросов.</p>
+      <pre><code>app.useGlobalPipes(createValidationPipe())</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>app.useGlobalPipes(createValidationPipe())</code></td><td>Регистрирует глобальный ValidationPipe, чтобы DTO-валидация применялась ко всем входящим HTTP-запросам.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p><span class="path">backend/src/common/validation.pipe.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Настраивает ValidationPipe и превращает ошибки DTO в понятный 400-ответ.</p>
+      <pre><code>export const validationExceptionFactory = (errors: ValidationError[]): BadRequestException => {
+  const details = errors.map(({ property, constraints }) =&gt; {
+    const entries = Object.entries(constraints ?? {})
+    const preferred = entries.find(([key]) =&gt; key !== 'min' &amp;&amp; key !== 'max') ?? entries[0]
+    const message =
+      preferred?.[0] === 'whitelistValidation'
+        ? `Уберите неизвестное поле «${property}»`
+        : (preferred?.[1] ?? 'Проверьте значение')
+
+    return { field: property, message }
+  })
+
+  return new BadRequestException({ error: 'Некорректные данные запроса', details })
+}
+
+export const createValidationPipe = (): ValidationPipe =>
+  new ValidationPipe({
+    transform: true,
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    exceptionFactory: validationExceptionFactory,
+  })</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>export const validationExceptionFactory = (errors: ValidationError[]) ...</code></td><td>Задаёт кастомное преобразование ошибок class-validator в ответ API.</td></tr>
+          <tr><td><code>const details = errors.map(({ property, constraints }) =&gt; { ... })</code></td><td>Перебирает ошибки по полям DTO и собирает нормализованный список <code>{ field, message }</code>.</td></tr>
+          <tr><td><code>const entries = Object.entries(constraints ?? {})</code></td><td>Получает набор нарушенных ограничений для конкретного поля.</td></tr>
+          <tr><td><code>const preferred = entries.find(([key]) =&gt; key !== 'min' &amp;&amp; key !== 'max') ?? entries[0]</code></td><td>Выбирает наиболее информативное сообщение (если есть более конкретное, чем min/max).</td></tr>
+          <tr><td><code>preferred?.[0] === 'whitelistValidation' ? `Уберите неизвестное поле «${property}»` : ...</code></td><td>Для лишнего поля возвращает понятное сообщение о неизвестном поле.</td></tr>
+          <tr><td><code>return { field: property, message }</code></td><td>Маленькая вспомогательная функция: записывает понятную ошибку для конкретного поля.</td></tr>
+          <tr><td><code>return new BadRequestException({ error: 'Некорректные данные запроса', details })</code></td><td>Отдаёт клиенту ошибку 400 (Bad Request) и список, какие именно поля заполнены неверно.</td></tr>
+          <tr><td><code>new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true, exceptionFactory })</code></td><td>Включает transform, удаление/запрет лишних полей и подключает кастомный формат ошибок.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p><span class="path">backend/src/transfers/transfers.service.ts (пример бизнес-проверок)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Показывает серверные бизнес-правила, которые нельзя обойти с фронта.</p>
+      <pre><code>if (dto.fromCardId === dto.toCardId) throw new BadRequestException('Нельзя перевести на ту же карту')
+if (!fromCard || !toCard) throw new NotFoundException('Карта не найдена')
+if (fromCard.isBlocked) throw new BadRequestException('Карта-источник заблокирована')
+if (toCard.isBlocked) throw new BadRequestException('Карта-получатель заблокирована')
+if (amountFrom &gt; fromCard.balance) throw new BadRequestException('Недостаточно средств')</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>if (dto.fromCardId === dto.toCardId) throw new BadRequestException('Нельзя перевести на ту же карту')</code></td><td>Запрещает перевод на ту же карту.</td></tr>
+          <tr><td><code>if (!fromCard || !toCard) throw new NotFoundException('Карта не найдена')</code></td><td>Если одной из карт нет в базе — дальше переводить нельзя, возвращаем «карта не найдена».</td></tr>
+          <tr><td><code>if (fromCard.isBlocked) throw new BadRequestException('Карта-источник заблокирована')</code></td><td>Запрещает списание с заблокированной карты-источника.</td></tr>
+          <tr><td><code>if (toCard.isBlocked) throw new BadRequestException('Карта-получатель заблокирована')</code></td><td>Запрещает зачисление на заблокированную карту-получатель.</td></tr>
+          <tr><td><code>if (amountFrom &gt; fromCard.balance) throw new BadRequestException('Недостаточно средств')</code></td><td>Главная проверка денег: если на карте-источнике меньше, чем нужно перевести — сервер отклоняет перевод.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>3.5.2. Централизованная обработка ошибок</h3>
+      <p><span class="path">backend/src/common/internal-operation.error.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Оборачивает операции и отделяет ожидаемые HTTP-ошибки от неожиданных внутренних.</p>
+      <pre><code>export const runOperation = async &lt;T&gt;(operation: string, action: () =&gt; Promise&lt;T&gt;): Promise&lt;T&gt; =&gt; {
+  try {
+    return await action()
+  } catch (error) {
+    if (error instanceof HttpException || error instanceof InternalOperationError) throw error
+    throw new InternalOperationError(operation, error)
+  }
+}</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>export const runOperation = async &lt;T&gt;(operation: string, action: () =&gt; Promise&lt;T&gt;): Promise&lt;T&gt; =&gt; { ... }</code></td><td>Общая обёртка для выполнения сервисной операции с единым обработчиком ошибок.</td></tr>
+          <tr><td><code>try { return await action() }</code></td><td>Пытается выполнить переданную бизнес-операцию.</td></tr>
+          <tr><td><code>catch (error) { ... }</code></td><td>Перехватывает исключение для классификации.</td></tr>
+          <tr><td><code>if (error instanceof HttpException || error instanceof InternalOperationError) throw error</code></td><td>Пробрасывает ожидаемые HTTP-ошибки и уже нормализованные ошибки без повторной обёртки.</td></tr>
+          <tr><td><code>throw new InternalOperationError(operation, error)</code></td><td>Оборачивает неожиданную ошибку, добавляя контекст операции и исходную причину.</td></tr>
+        </tbody>
+      </table></div>
+
+      <p><span class="path">backend/src/common/http-exception.filter.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Формирует контролируемый JSON-ответ для 400/500 и логирует внутренние ошибки.</p>
+      <pre><code>if (exception instanceof HttpException) {
+  response.status(exception.getStatus()).json({ error: getErrorMessage(exception.getResponse()) })
+  return
+}
+
+const operation = exception instanceof InternalOperationError ? exception.operation : 'обработка запроса'
+console.error(`Internal error during ${operation}:`, message, cause ?? '')
+response.status(500).json({ error: `Внутренняя ошибка при выполнении операции «${operation}». Попробуйте позже.` })</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>if (exception instanceof HttpException) { ... return }</code></td><td>Если ошибка ожидаемая (например 400/404/502 из логики), обрабатываем её отдельно и сохраняем её нормальный статус.</td></tr>
+          <tr><td><code>response.status(exception.getStatus()).json({ error: getErrorMessage(exception.getResponse()) })</code></td><td>Отправляем клиенту аккуратный JSON с кодом ошибки и понятным сообщением (без лишних внутренних данных).</td></tr>
+          <tr><td><code>const operation = exception instanceof InternalOperationError ? exception.operation : 'обработка запроса'</code></td><td>Берём название операции («подтверждение перевода», «расчёт quote» и т.п.), чтобы ошибка была понятнее.</td></tr>
+          <tr><td><code>console.error(`Internal error during ${operation}:`, message, cause ?? '')</code></td><td>Логирует внутреннюю ошибку с контекстом на сервере.</td></tr>
+          <tr><td><code>response.status(500).json({ error: `Внутренняя ошибка при выполнении операции «${operation}». Попробуйте позже.` })</code></td><td>Клиенту отдаём безопасную 500-ошибку без внутренних деталей и stack trace.</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="show"><strong>Что можно показать:</strong> 400 — плохой POST (например amount 0/та же карта) в Network; 500 — <code>GET /api/demo/internal-error</code> (безопасный JSON в браузере, детали в логе backend).</div>
+      <div class="note small"><strong>Что сказать (3.5):</strong> «Валидация двух уровней: UI для UX и backend как настоящая защита. DTO+ValidationPipe ловят формат/лишние поля. Сервис проверяет бизнес-правила. Ошибки централизованы: HttpException возвращаются как есть, неожиданные — через runOperation/InternalOperationError в фильтр; клиент получает безопасный ответ, детали в логе».</div>
+
+      <h2 id="tests">4. Тестирование</h2>
+      <p>В конце покажу проверки кейса: backend HTTP-тест (API + БД), e2e-тест реального сценария в браузере и unit-тесты изолированной логики (FX/сервис).</p>
+      <div class="note">
+        <strong>Материал для подготовки (п.4 — Тестирование)</strong>
+        <ul>
+          <li><strong>Что говорить:</strong> «Кейс покрыт на трёх уровнях. Unit-тесты проверяют изолированную логику (например FXService/TransfersService с моками). Backend HTTP-тест поднимает Nest + in-memory Mongo replica set, мокает FX и проверяет quote/confirm, балансы, статус и создание 2 операций. E2E тест в Playwright проходит реальный сценарий в браузере и проверяет UI + фактическое изменение балансов через API».</li>
+          <li><strong>Команды:</strong> <code>npm run test:unit</code>, <code>npm run test:backend</code>, <code>npm run test:e2e</code> (или все проверки: <code>npm run typecheck && npm run lint && npm run test:unit && npm run test:backend && npm run test:e2e</code>).</li>
+          <li><strong>Вопросы:</strong> <em>Почему FX мокается?</em> — чтобы тест был стабильным и проверял нашу логику, а не внешний интернет. <em>Почему e2e тоже нужен?</em> — unit/backend не гарантируют, что кнопки/модалка/обновление UI работают вместе.</li>
+        </ul>
+      </div>
+
+      <h3>4.1. Backend HTTP-тест: quote + confirm с конвертацией</h3>
+      <p><span class="path">backend/src/transfers/transfers.http.spec.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Проверяет backend-сценарий quote+confirm: расчёт, статус, балансы и 2 операции.</p>
+      <pre><code>it('quotes and confirms cross-currency transfer', async () =&gt; {
+  fxService.getRate.mockResolvedValue({ rate: 0.01, source: 'mock-fx', fetchedAt: new Date().toISOString() })
+  await request(app.getHttpServer()).post('/api/cards/3/toggle-block').expect(201)
+
+  const quote = await request(app.getHttpServer())
+    .post('/api/transfers/quote')
+    .send({ fromCardId: 1, toCardId: 3, amount: 100 })
+    .expect(201)
+
+  expect(quote.body).toEqual(expect.objectContaining({
+    fromCardId: 1, toCardId: 3,
+    amountFrom: 100, currencyFrom: '₽',
+    amountTo: 1, currencyTo: '$',
+    rate: 0.01,
+  }))
+
+  const confirmed = await request(app.getHttpServer())
+    .post('/api/transfers/confirm')
+    .send({ fromCardId: 1, toCardId: 3, amount: 100, quoteId: quote.body.quoteId })
+    .expect(201)
+
+  expect(confirmed.body.transfer).toEqual(expect.objectContaining({ status: 'completed', amountTo: 1 }))
+  expect(confirmed.body.fromCard.balance).toBe(12400)
+  expect(confirmed.body.toCard.balance).toBe(871)
+  expect(confirmed.body.operations).toHaveLength(2)
+})</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>fxService.getRate.mockResolvedValue({ rate: 0.01, source: 'mock-fx', fetchedAt: new Date().toISOString() })</code></td><td>Мокает FX-курс, чтобы тест был стабильным и не зависел от внешнего API.</td></tr>
+          <tr><td><code>await request(app.getHttpServer()).post('/api/cards/3/toggle-block').expect(201)</code></td><td>Специально подготавливаем ситуацию: делаем карту получателя заблокированной, чтобы проверить ошибку.</td></tr>
+          <tr><td><code>const quote = await request(...).post('/api/transfers/quote').send({ fromCardId: 1, toCardId: 3, amount: 100 }).expect(201)</code></td><td>Отправляем настоящий HTTP POST на <code>/api/transfers/quote</code> (как это сделал бы frontend) и смотрим, что сервер ответил.</td></tr>
+          <tr><td><code>expect(quote.body).toEqual(expect.objectContaining({ ... amountTo: 1, currencyTo: '$', rate: 0.01 }))</code></td><td>Проверяем, что конвертация посчитана правильно (в нашем примере 100 ₽ превращаются в 1 $ по курсу 0.01).</td></tr>
+          <tr><td><code>const confirmed = await request(...).post('/api/transfers/confirm').send({ ..., quoteId: quote.body.quoteId }).expect(201)</code></td><td>Подтверждает рассчитанный quote через endpoint confirm.</td></tr>
+          <tr><td><code>expect(confirmed.body.transfer).toEqual(expect.objectContaining({ status: 'completed', amountTo: 1 }))</code></td><td>Проверяем, что перевод реально завершился успешно и сумма зачисления в ответе правильная.</td></tr>
+          <tr><td><code>expect(confirmed.body.fromCard.balance).toBe(12400)</code> / <code>expect(confirmed.body.toCard.balance).toBe(871)</code></td><td>Проверяем самое важное в базе: у карты-источника деньги списались, у карты-получателя — увеличились.</td></tr>
+          <tr><td><code>expect(confirmed.body.operations).toHaveLength(2)</code></td><td>Проверяем, что в истории появились две записи по этому переводу: одна расход, вторая доход.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>4.2. E2E-тест: пользователь реально делает перевод в браузере</h3>
+      <p><span class="path">e2e/transfer.spec.ts</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Проверяет реальный пользовательский сценарий в браузере и фактический результат в API.</p>
+      <pre><code>test('выполняет перевод с подтверждением и конвертацией', async ({ page, request }) =&gt; {
+  const [sourceBefore, targetBefore] = await Promise.all([
+    request.get(`${API_URL}/cards/1`).then((r) =&gt; r.json()),
+    request.get(`${API_URL}/cards/3`).then((r) =&gt; r.json()),
+  ])
+
+  await page.goto('/')
+  const sourceCard = page.locator('.card-item').filter({ hasText: '**** 1234' })
+  const targetCard = page.locator('.card-item').filter({ hasText: '**** 9012' })
+  await ensureUnblocked(sourceCard)
+  await ensureUnblocked(targetCard)
+
+  await sourceCard.click()
+  await page.locator('.quick-transfer__select').selectOption('3')
+  await page.locator('.quick-transfer__input').fill('100')
+  await page.getByRole('button', { name: 'Рассчитать перевод' }).click()
+
+  const confirmDialog = page.getByRole('dialog', { name: 'Подтверждение перевода' })
+  await expect(confirmDialog).toBeVisible()
+  await expect(confirmDialog).toContainText('Спишется')
+  await expect(confirmDialog).toContainText('Зачислится')
+  await expect(confirmDialog).toContainText('1 $ = 100,00 ₽')
+
+  await confirmDialog.getByRole('button', { name: 'Подтвердить перевод' }).click()
+  await expect(page.locator('.notice-banner--success')).toContainText('выполнен')
+
+  const sourceResponse = await request.get(`${API_URL}/cards/1`)
+  const targetResponse = await request.get(`${API_URL}/cards/3`)
+  expect((await sourceResponse.json()).balance).toBe(Number((sourceBefore.balance - 100).toFixed(2)))
+  expect((await targetResponse.json()).balance).toBe(Number((targetBefore.balance + 1).toFixed(2)))
+})</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>const [sourceBefore, targetBefore] = await Promise.all([request.get(.../cards/1), request.get(.../cards/3)])</code></td><td>Считывает исходные балансы карт через API до сценария.</td></tr>
+          <tr><td><code>await page.goto('/') ... ensureUnblocked(sourceCard); ensureUnblocked(targetCard)</code></td><td>Открывает приложение и подготавливает UI (карты разблокированы).</td></tr>
+          <tr><td><code>await sourceCard.click(); ...selectOption('3'); ...fill('100'); ...click('Рассчитать перевод')</code></td><td>Выполняет пользовательские действия: выбор карт, ввод суммы, запуск расчёта.</td></tr>
+          <tr><td><code>const confirmDialog = page.getByRole('dialog', { name: 'Подтверждение перевода' })</code></td><td>Находит модалку подтверждения перевода.</td></tr>
+          <tr><td><code>await expect(confirmDialog).toBeVisible() / toContainText('Спишется' | 'Зачислится' | '1 $ = 100,00 ₽')</code></td><td>Проверяем, что модалка предпросмотра открылась и в ней показаны правильные суммы и курс.</td></tr>
+          <tr><td><code>await confirmDialog.getByRole('button', { name: 'Подтвердить перевод' }).click()</code></td><td>Подтверждает перевод в UI.</td></tr>
+          <tr><td><code>await expect(page.locator('.notice-banner--success')).toContainText('выполнен')</code></td><td>Проверяем, что на экране появилось понятное сообщение об успешном переводе.</td></tr>
+          <tr><td><code>const sourceResponse = await request.get(.../cards/1); const targetResponse = await request.get(.../cards/3)</code></td><td>После UI-сценария перечитывает карты через API.</td></tr>
+          <tr><td><code>expect((await sourceResponse.json()).balance).toBe(... - 100) / expect((await targetResponse.json()).balance).toBe(... + 1)</code></td><td>Проверяем итог в истории операций: видно списание −100 ₽ и зачисление +1 $.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>4.3. Unit-тесты (изолированная логика)</h3>
+      <p>Если спросят про unit-тесты отдельно от backend HTTP/e2e: есть тесты на сервисы и на фронтовые API-guards. Ниже пример unit-теста FX (без HTTP-сервера, внешний axios замокан).</p>
+      <p><span class="path">backend/src/fx/fx.service.spec.ts (фрагмент)</span></p>
+      <p class="small"><strong>Что делает этот код:</strong> Проверяет unit-логику FXService: нормализация валют и кэш без реального HTTP.</p>
+      <pre><code>it('normalizes symbol currencies before requesting FX API', async () =&gt; {
+  mockedAxios.get.mockResolvedValue({ data: { rates: { USD: 0.012077 } } } as never)
+  const service = new FxService(config)
+
+  const result = await service.getRate('₽', '$')
+
+  expect(mockedAxios.get).toHaveBeenCalledWith('https://fx.test/latest/RUB', { timeout: 7000 })
+  expect(result.rate).toBe(0.012077)
+})
+
+it('caches fx rate for TTL', async () =&gt; {
+  mockedAxios.get.mockResolvedValue({ data: { rates: { USD: 0.011 } } } as never)
+  const service = new FxService(config)
+
+  await service.getRate('RUB', 'USD')
+  await service.getRate('RUB', 'USD')
+
+  expect(mockedAxios.get).toHaveBeenCalledTimes(1)
+})</code></pre>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Строка/фрагмент</th><th>Построчное объяснение</th></tr></thead>
+        <tbody>
+          <tr><td><code>mockedAxios.get.mockResolvedValue({ data: { rates: { USD: 0.012077 } } } as never)</code></td><td>Мокает ответ внешнего FX API.</td></tr>
+          <tr><td><code>const service = new FxService(config)</code></td><td>Создаём сервис курсов для теста и передаём ему тестовые настройки.</td></tr>
+          <tr><td><code>const result = await service.getRate('₽', '$')</code></td><td>Запрашивает курс, передавая символы валют.</td></tr>
+          <tr><td><code>expect(mockedAxios.get).toHaveBeenCalledWith('https://fx.test/latest/RUB', { timeout: 7000 })</code></td><td>Проверяем, что символ <code>₽</code> был переведён в код <code>RUB</code> и HTTP-запрос ушёл по правильному адресу/с параметрами.</td></tr>
+          <tr><td><code>expect(result.rate).toBe(0.012077)</code></td><td>Проверяем, что сервис взял курс из ответа API и вернул его дальше.</td></tr>
+          <tr><td><code>await service.getRate('RUB', 'USD'); await service.getRate('RUB', 'USD')</code></td><td>Делает два одинаковых запроса подряд.</td></tr>
+          <tr><td><code>expect(mockedAxios.get).toHaveBeenCalledTimes(1)</code></td><td>Проверяем кэш: при повторном запросе сервис не ходит в интернет второй раз, а берёт курс из памяти.</td></tr>
+        </tbody>
+      </table></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Фрагмент (файл)</th><th>Что показывает</th><th>Где разобран</th></tr></thead>
+        <tbody>
+          <tr><td><code>src/components/QuickTransfer.tsx</code> — <code>handleSubmit</code> / <code>handleConfirm</code></td><td>UI-сценарий: расчёт quote, проверка перед подтверждением, вызов confirm, вывод успеха/ошибки.</td><td>Пункт 2, шаги 1 и 4</td></tr>
+          <tr><td><code>src/shared/api/bankApiSlice.ts</code> — <code>quoteTransfer</code> / <code>confirmTransfer</code></td><td>HTTP-запросы на backend, runtime-проверка ответов, инвалидация кэша карт/операций.</td><td>Пункт 2, шаги 2 и 5</td></tr>
+          <tr><td><code>backend/src/transfers/transfers.controller.ts</code></td><td>API-контракт: <code>POST /api/transfers/quote</code>, <code>/confirm</code>, alias <code>/api/transfers</code>.</td><td>Пункт 3.2</td></tr>
+          <tr><td><code>backend/src/transfers/transfer.dto.ts</code></td><td>Входные DTO и валидация полей (<code>QuoteTransferDto</code>, <code>ConfirmTransferDto</code>).</td><td>Пункт 3.2</td></tr>
+          <tr><td><code>backend/src/transfers/transfers.service.ts</code> — <code>quote/prepare/confirm/applyTransferInSession</code></td><td>Основная бизнес-логика: проверки, расчёт, одноразовый quote, применение перевода и запись в БД.</td><td>Пункт 2 (шаги 3, 6), пункт 3.3</td></tr>
+          <tr><td><code>backend/src/transfers/transfer.schema.ts</code></td><td>Схема MongoDB для сущности <code>Transfer</code> (статус, суммы, курс, связи с операциями).</td><td>Пункт 3.3</td></tr>
+          <tr><td><code>backend/src/fx/fx.service.ts</code></td><td>Получение курса из внешнего FX API, нормализация валют, кэш, обработка некорректного ответа.</td><td>Пункт 3.4</td></tr>
+          <tr><td><code>backend/src/common/validation.pipe.ts</code>, <code>http-exception.filter.ts</code>, <code>internal-operation.error.ts</code></td><td>Централизованная валидация и обработка ошибок (400/500, безопасный ответ).</td><td>Пункт 3.5</td></tr>
+          <tr><td><code>backend/src/transfers/transfers.http.spec.ts</code>, <code>e2e/transfer.spec.ts</code></td><td>Проверка кейса: backend HTTP-тест и e2e пользовательский сценарий.</td><td>Пункт 4</td></tr>
+        </tbody>
+      </table></div>
+      <div class="show"><strong>Как показывать:</strong> открыть нужный файл из таблицы и прокрутить к разобранному фрагменту в соответствующем пункте выше.</div>
+
+    </main>
+  </div>
+</body>
+</html>
